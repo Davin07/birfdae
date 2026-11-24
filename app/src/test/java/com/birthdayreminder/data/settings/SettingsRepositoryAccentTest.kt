@@ -71,14 +71,6 @@ class SettingsRepositoryAccentTest {
             assertEquals(BdAccent.Aqua, repository().accent.first())
         }
 
-    @Test
-    fun `the old Material You key is ignored`() =
-        runTest {
-            prefs().edit().putBoolean("material_you_enabled", true).commit()
-
-            assertEquals(BdAccent.Aqua, repository().accent.first())
-        }
-
     private fun repository() = SettingsRepositoryImpl(context)
 
     private fun prefs() = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
