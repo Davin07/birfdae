@@ -1,7 +1,6 @@
 package com.birthdayreminder.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,26 +8,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,196 +24,233 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.birthdayreminder.domain.model.BirthdayWithCountdown
-import com.birthdayreminder.ui.components.birfdae.PersonRow
-import com.birthdayreminder.ui.components.birfdae.SaffronBackground
-import com.birthdayreminder.ui.components.birfdae.SaffronIconButton
-import com.birthdayreminder.ui.components.birfdae.SaffronTokens
-import com.birthdayreminder.ui.components.birfdae.SectionHeader
+import com.birthdayreminder.ui.components.birfdae.BdAurora
+import com.birthdayreminder.ui.components.birfdae.BdCalendarCard
+import com.birthdayreminder.ui.components.birfdae.BdCapsLabel
+import com.birthdayreminder.ui.components.birfdae.BdGlassCard
+import com.birthdayreminder.ui.components.birfdae.BdIcon
+import com.birthdayreminder.ui.components.birfdae.BdIconButton
+import com.birthdayreminder.ui.components.birfdae.BdPersonRow
+import com.birthdayreminder.ui.components.birfdae.BdScreen
+import com.birthdayreminder.ui.components.birfdae.ChipScale
+import com.birthdayreminder.ui.components.birfdae.IconButtonScale
+import com.birthdayreminder.ui.components.birfdae.RowDensity
+import com.birthdayreminder.ui.components.birfdae.chipDayLabel
+import com.birthdayreminder.ui.components.birfdae.chipMonthLabel
+import com.birthdayreminder.ui.theme.BdType
+import com.birthdayreminder.ui.theme.LocalBdColors
 import com.birthdayreminder.ui.viewmodel.CalendarViewModel
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.MonthDay
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private const val PAGE_OFFSET = 1000
-private const val PAGE_COUNT = 2001
+private const val CALENDAR_PAGE_OFFSET = 1000
+private const val CALENDAR_PAGE_COUNT = 2001
 
 /**
- * Month calendar with per-day birthday markers.
- *
- * Explore surface. The grid leads with the real first-of-month weekday, so
- * leading blanks are computed from the date rather than hard-coded.
+ * Month calendar with per-day markers, a selected-day card and the month list.
  *
  * @param viewModel screen ViewModel
- * @param onBirthdayClick opens a person from the list beneath the grid
+ * @param onBirthdayClick opens a person
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CalendarScreen(
     viewModel: CalendarViewModel = hiltViewModel(),
     onBirthdayClick: (BirthdayWithCountdown) -> Unit = {},
+    onOpenAllBirthdays: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val coroutineScope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
-    val monthFormatter = remember { DateTimeFormatter.ofPattern("MMMM yyyy") }
-    val rowDateFormatter = remember { DateTimeFormatter.ofPattern("MMM dd") }
-
+    val colors = LocalBdColors.current
+    val today = LocalDate.now()
+    val todayMonth = remember { YearMonth.from(today) }
+    val scope = rememberCoroutineScope()
     val pagerState =
         rememberPagerState(
-            initialPage = PAGE_OFFSET,
-            pageCount = { PAGE_COUNT },
+            initialPage = CALENDAR_PAGE_OFFSET,
+            pageCount = { CALENDAR_PAGE_COUNT },
         )
-
     LaunchedEffect(pagerState.currentPage) {
-        val targetMonth = YearMonth.now().plusMonths((pagerState.currentPage - PAGE_OFFSET).toLong())
-        viewModel.navigateToMonth(targetMonth)
+        val target = todayMonth.plusMonths((pagerState.currentPage - CALENDAR_PAGE_OFFSET).toLong())
+        viewModel.navigateToMonth(target)
     }
-
-    SaffronBackground {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SectionHeader(
-                title = "Calendar",
-                actions = {
-                    TextButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            coroutineScope.launch { pagerState.animateScrollToPage(PAGE_OFFSET) }
-                        },
-                    ) {
-                        Text(
-                            text = "Today",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                },
-            )
-
-            Column(
-                modifier = Modifier.padding(horizontal = SaffronTokens.gutter),
-                verticalArrangement = Arrangement.spacedBy(SaffronTokens.space12),
-            ) {
+    LaunchedEffect(uiState.currentMonth) {
+        val target =
+            CALENDAR_PAGE_OFFSET +
+                ChronoUnit.MONTHS.between(todayMonth, uiState.currentMonth).toInt()
+        if (!pagerState.isScrollInProgress && pagerState.currentPage != target) {
+            pagerState.scrollToPage(target)
+        }
+    }
+    val month = uiState.currentMonth
+    val monthBirthdays =
+        remember(month, uiState.allBirthdays) {
+            uiState.allBirthdays
+                .filter { occursInMonth(it, month) }
+                .sortedBy { it.birthDate.dayOfMonth }
+        }
+    val selected = uiState.selectedDate
+    val selectedBirthdays =
+        remember(selected, uiState.allBirthdays) {
+            selected?.let { date -> uiState.allBirthdays.filter { occursOn(it, date) } }.orEmpty()
+        }
+    BdScreen(aurora = BdAurora.Calendar) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 102.dp),
+        ) {
+            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SaffronIconButton(
-                        onClick = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-                        },
-                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = "Previous month",
+                    BdCapsLabel("Calendar", accent = true)
+                    Spacer(Modifier.weight(1f))
+                    BdCapsLabel(
+                        text = "${monthBirthdays.size} ${if (monthBirthdays.size == 1) "birthday" else "birthdays"}",
+                        accent = true,
                     )
-
+                }
+            }
+            item {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = uiState.currentMonth.format(monthFormatter),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-
-                    SaffronIconButton(
-                        onClick = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                        },
-                        icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Next month",
-                    )
-                }
-
-                DayOfWeekHeaders()
-
-                if (uiState.isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(310.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
-                } else {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                    ) { page ->
-                        val month = YearMonth.now().plusMonths((page - PAGE_OFFSET).toLong())
-
-                        val birthdaysInMonth =
-                            remember(month, uiState.allBirthdays) {
-                                uiState.allBirthdays
-                                    .filter { it.birthDate.month == month.month }
-                                    .groupBy { candidate ->
-                                        // A 29 Feb birthday lands on 28 Feb in a
-                                        // non-leap year, so clamp rather than crash.
-                                        runCatching {
-                                            LocalDate.of(month.year, month.month, candidate.birthDate.dayOfMonth)
-                                        }.getOrElse { month.atDay(month.lengthOfMonth()) }
-                                    }
-                            }
-
-                        CalendarDaysGrid(
-                            currentMonth = month,
-                            birthdaysInMonth = birthdaysInMonth,
-                            selectedDate = uiState.selectedDate,
-                            onDateClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.selectDate(it)
+                        text = month.month.getDisplayName(TextStyle.FULL, Locale.US),
+                        style = BdType.calendarMonth,
+                        color = colors.ink,
+                        modifier =
+                            Modifier.semantics {
+                                contentDescription = "Visible month"
                             },
-                        )
-                    }
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = month.year.toString(),
+                        style = BdType.calendarYear,
+                        color = colors.muted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    BdIconButton(
+                        onClick = {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                        },
+                        icon = BdIcon.ChevronLeft,
+                        contentDescription = "Previous month",
+                        size = IconButtonScale.Small,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    BdIconButton(
+                        onClick = {
+                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        },
+                        icon = BdIcon.ChevronRight,
+                        contentDescription = "Next month",
+                        size = IconButtonScale.Small,
+                    )
                 }
-
-                val birthdaysToShow =
-                    remember(uiState.selectedDate, uiState.currentMonth, uiState.allBirthdays) {
-                        val selected = uiState.selectedDate
-                        if (selected != null) {
-                            uiState.allBirthdays.filter {
-                                it.birthDate.month == selected.month &&
-                                    it.birthDate.dayOfMonth == selected.dayOfMonth
-                            }
-                        } else {
+            }
+            item {
+                Spacer(Modifier.height(12.dp))
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().height(350.dp),
+                ) { page ->
+                    val pageMonth =
+                        todayMonth.plusMonths((page - CALENDAR_PAGE_OFFSET).toLong())
+                    val pageBirthdays =
+                        remember(pageMonth, uiState.allBirthdays) {
                             uiState.allBirthdays
-                                .filter { it.birthDate.month == uiState.currentMonth.month }
+                                .filter { occursInMonth(it, pageMonth) }
                                 .sortedBy { it.birthDate.dayOfMonth }
                         }
-                    }
-
-                Text(
-                    text = if (uiState.selectedDate != null) "On this day" else "This month",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = SaffronTokens.space4),
-                )
-
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(SaffronTokens.space8),
-                    contentPadding =
-                        PaddingValues(bottom = SaffronTokens.navBarHeight + SaffronTokens.space24),
-                ) {
-                    items(birthdaysToShow, key = { it.id }) { birthday ->
-                        PersonRow(
+                    val pageDays =
+                        remember(pageMonth, pageBirthdays) {
+                            pageBirthdays.map { clampedDay(it.birthDate, pageMonth) }.toSet()
+                        }
+                    BdCalendarCard(
+                        month = pageMonth,
+                        selectedDate = selected,
+                        today = today,
+                        birthdayDays = pageDays,
+                        onDateSelected = { date ->
+                            if (date == selected) viewModel.clearSelectedDate() else viewModel.selectDate(date)
+                        },
+                        onPreviousMonth = {
+                            scope.launch { pagerState.animateScrollToPage(page - 1) }
+                        },
+                        onNextMonth = {
+                            scope.launch { pagerState.animateScrollToPage(page + 1) }
+                        },
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                        showHeader = false,
+                    )
+                }
+            }
+            item {
+                Spacer(Modifier.height(12.dp))
+                if (selected != null) {
+                    OnThisDayCard(
+                        date = selected,
+                        birthdays = selectedBirthdays,
+                        onBirthdayClick = onBirthdayClick,
+                        onOpenAllBirthdays = onOpenAllBirthdays,
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                    )
+                } else {
+                    ThisMonthCard(
+                        birthdays = monthBirthdays,
+                        onBirthdayClick = onBirthdayClick,
+                        onOpenAllBirthdays = onOpenAllBirthdays,
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                    )
+                }
+            }
+            if (selected == null && monthBirthdays.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "All birthdays in ${month.month.getDisplayName(TextStyle.FULL, Locale.US)}",
+                        style = BdType.capsLabel,
+                        color = colors.muted,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+                items(monthBirthdays, key = { it.id }) { birthday ->
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                    ) {
+                        BdPersonRow(
                             name = birthday.name,
-                            imageUri = birthday.birthday.imageUri,
-                            dateString = birthday.birthDate.format(rowDateFormatter),
-                            ageTurning = birthday.age,
-                            daysUntil = birthday.daysUntilNext,
-                            isPinned = birthday.birthday.isPinned,
+                            meta = birthdayMeta(birthday),
+                            countdown = birthday.daysUntilNext,
+                            chipTop = chipMonthLabel(birthday.nextOccurrence, ChipScale.Row),
+                            chipDay = birthday.nextOccurrence.dayOfMonth,
                             onClick = { onBirthdayClick(birthday) },
+                            density = RowDensity.List,
+                            dateDescription = chipDayLabel(birthday.nextOccurrence),
                         )
                     }
                 }
@@ -235,169 +260,176 @@ fun CalendarScreen(
 }
 
 @Composable
-private fun DayOfWeekHeaders() {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        DayOfWeek.entries.forEach { dayOfWeek ->
-            Text(
-                text = dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(1),
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/**
- * Seven-column day grid for one month.
- *
- * Leading blanks come from the real first-of-month weekday, and the grid is
- * always six rows tall so the pager does not change height between months.
- *
- * @param currentMonth the month being drawn
- * @param birthdaysInMonth people grouped by the date they land on
- * @param selectedDate currently selected date
- * @param onDateClick invoked with a tapped date
- */
-@Composable
-private fun CalendarDaysGrid(
-    currentMonth: YearMonth,
-    birthdaysInMonth: Map<LocalDate, List<BirthdayWithCountdown>>,
-    selectedDate: LocalDate?,
-    onDateClick: (LocalDate) -> Unit,
-) {
-    // DayOfWeek.MONDAY.value == 1, so a month starting on Monday needs 0 blanks.
-    val leadingBlanks = currentMonth.atDay(1).dayOfWeek.value - DayOfWeek.MONDAY.value
-    val daysInMonth = currentMonth.lengthOfMonth()
-    val today = LocalDate.now()
-
-    val cells =
-        remember(currentMonth) {
-            buildList<LocalDate?> {
-                repeat(leadingBlanks.coerceAtLeast(0)) { add(null) }
-                for (day in 1..daysInMonth) add(currentMonth.atDay(day))
-                // Pad to a full 42 cells (6 rows) so every month is the same height.
-                while (size < 42) add(null)
-            }
-        }
-
-    // A plain Column/Row rather than LazyVerticalGrid.
-    //
-    // Every cell is aspectRatio(1f), so each row must be exactly one seventh of
-    // the available width. LazyVerticalGrid was pinned to a fixed height, and a
-    // fixed height that does not equal cell width squeezed every cell
-    // vertically: the 19th and 26th grew into rounded bars that nearly touched
-    // across the row gap. Chunks of seven with fillMaxWidth each and a width
-    // derived row height cannot drift.
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        // The gap is load-bearing, not decoration. Two square cells in adjacent
-        // weeks filled the full column width and met exactly, so the 19th and
-        // the 26th read as one tall bar with a notch in it. A few dp of row
-        // spacing separates them.
-        verticalArrangement = Arrangement.spacedBy(SaffronTokens.space4),
-    ) {
-        cells.chunked(7).forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                week.forEach { date ->
-                    Box(modifier = Modifier.weight(1f)) {
-                        CalendarDayCell(
-                            date = date,
-                            birthdays = date?.let { birthdaysInMonth[it] } ?: emptyList(),
-                            isSelected = date == selectedDate,
-                            isToday = date == today,
-                            onClick = { date?.let(onDateClick) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * One day cell. Marked days use primaryContainer with onPrimaryContainer ink
- * rather than a translucent primary, so the numeral and the dots stay legible
- * in both themes.
- *
- * @param date the day, or null for a padding cell
- * @param birthdays people whose birthday lands on this day
- * @param isSelected whether this day is selected
- * @param isToday whether this day is today
- * @param onClick invoked on tap
- */
-@Composable
-private fun CalendarDayCell(
-    date: LocalDate?,
+private fun OnThisDayCard(
+    date: LocalDate,
     birthdays: List<BirthdayWithCountdown>,
-    isSelected: Boolean,
-    isToday: Boolean,
-    onClick: () -> Unit,
+    onBirthdayClick: (BirthdayWithCountdown) -> Unit,
+    onOpenAllBirthdays: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    if (date == null) {
-        Box(modifier = Modifier.aspectRatio(1f))
-        return
+    val colors = LocalBdColors.current
+    val shown = birthdays.take(3)
+    val extra = birthdays.size - shown.size
+    BdGlassCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(vertical = 12.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BdCapsLabel(
+                    text = "On this day · ${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.SHORT, Locale.US)}",
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${birthdays.size} ${if (birthdays.size == 1) "birthday" else "birthdays"}",
+                    style = BdType.capsLabel,
+                    color = colors.accent,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            if (shown.isEmpty()) {
+                Text(
+                    text = "No birthdays on this day.",
+                    style = BdType.body,
+                    color = colors.muted,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            } else {
+                shown.forEach { birthday ->
+                    BdPersonRow(
+                        name = birthday.name,
+                        meta = birthdayMeta(birthday),
+                        countdown = birthday.daysUntilNext,
+                        chipTop = chipMonthLabel(birthday.nextOccurrence, ChipScale.Hero),
+                        chipDay = birthday.nextOccurrence.dayOfMonth,
+                        onClick = { onBirthdayClick(birthday) },
+                        density = RowDensity.Panel,
+                    )
+                }
+            }
+            if (extra > 0) {
+                Text(
+                    text = "+$extra more",
+                    style = BdType.linkLabel,
+                    color = colors.accent,
+                    modifier =
+                        Modifier
+                            .clickable(onClick = onOpenAllBirthdays)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            }
+        }
     }
+}
 
-    // Resolve the container and its ink together, so they can never disagree.
-    // Previously the "today" fill was painted by a second background() over the
-    // first, which left the birthday dot in primary gold sitting on rosewood.
-    val container: Color
-    val contentColor: Color
-    when {
-        isSelected -> {
-            container = MaterialTheme.colorScheme.primary
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        }
-
-        isToday -> {
-            container = MaterialTheme.colorScheme.secondary
-            contentColor = MaterialTheme.colorScheme.onSecondary
-        }
-
-        birthdays.isNotEmpty() -> {
-            container = MaterialTheme.colorScheme.primaryContainer
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        }
-
-        else -> {
-            container = MaterialTheme.colorScheme.surface
-            contentColor = MaterialTheme.colorScheme.onSurface
-        }
-    }
-
-    Box(
-        modifier =
-            Modifier
-                .aspectRatio(1f)
-                .clip(SaffronTokens.radiusSmall)
-                .background(container)
-                .clickable { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = contentColor,
-            )
-
-            if (birthdays.isNotEmpty()) {
-                Spacer(Modifier.size(2.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(minOf(birthdays.size, 3)) {
+@Composable
+private fun ThisMonthCard(
+    birthdays: List<BirthdayWithCountdown>,
+    onBirthdayClick: (BirthdayWithCountdown) -> Unit,
+    onOpenAllBirthdays: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalBdColors.current
+    BdGlassCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BdCapsLabel("This month")
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${birthdays.size} ${if (birthdays.size == 1) "birthday" else "birthdays"}",
+                    style = BdType.capsLabel,
+                    color = colors.accent,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            if (birthdays.isEmpty()) {
+                Text(
+                    text = "No birthdays this month.",
+                    style = BdType.body,
+                    color = colors.muted,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    birthdays.take(3).forEach { birthday ->
                         Box(
                             modifier =
                                 Modifier
-                                    .size(4.dp)
-                                    .clip(CircleShape)
-                                    .background(contentColor),
-                        )
+                                    .weight(1f)
+                                    .semantics(mergeDescendants = true) {
+                                        val monthName =
+                                            birthday.birthDate.month.getDisplayName(TextStyle.FULL, Locale.US)
+                                        contentDescription =
+                                            "${birthday.name}, ${birthday.birthDate.dayOfMonth} $monthName"
+                                        role = Role.Button
+                                    }
+                                    .clickable { onBirthdayClick(birthday) }
+                                    .padding(vertical = 6.dp),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = birthday.birthDate.dayOfMonth.toString(),
+                                    style = BdType.numeralTurning.copy(fontSize = 22.sp),
+                                    color = colors.ink,
+                                )
+                                Text(
+                                    text = "${birthday.name} · ${birthday.age}",
+                                    style = BdType.body.copy(fontSize = 11.sp),
+                                    color = colors.muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
+                    if (birthdays.size < 3) {
+                        repeat(3 - birthdays.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                if (birthdays.size > 3) {
+                    Text(
+                        text = "+${birthdays.size - 3} more",
+                        style = BdType.linkLabel,
+                        color = colors.accent,
+                        modifier =
+                            Modifier
+                                .clickable(onClick = onOpenAllBirthdays)
+                                .padding(top = 4.dp),
+                    )
                 }
             }
         }
+    }
+}
+
+private fun birthdayMeta(birthday: BirthdayWithCountdown): String {
+    val relationship = birthday.birthday.relationship?.takeIf { it.isNotBlank() }
+    val turns = "turns ${birthday.age}"
+    return if (relationship == null) turns else "$relationship · $turns"
+}
+
+private fun occursInMonth(
+    birthday: BirthdayWithCountdown,
+    month: YearMonth,
+): Boolean = birthday.birthDate.monthValue == month.monthValue
+
+private fun occursOn(
+    birthday: BirthdayWithCountdown,
+    date: LocalDate,
+): Boolean {
+    val month = YearMonth.from(date)
+    return occursInMonth(birthday, month) && clampedDay(birthday.birthDate, month) == date.dayOfMonth
+}
+
+private fun clampedDay(
+    birthDate: LocalDate,
+    month: YearMonth,
+): Int {
+    val desired = MonthDay.of(birthDate.monthValue, birthDate.dayOfMonth)
+    val resolved = desired.atYear(month.year)
+    return if (birthDate.monthValue == 2 && birthDate.dayOfMonth == 29 && !month.isLeapYear) {
+        28
+    } else {
+        resolved.dayOfMonth
     }
 }

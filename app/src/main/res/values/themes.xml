@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.BirthdayReminderApp" parent="Theme.AppCompat.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <!--
+        Dark-only launch theme. The window background matches the Aqua ground so
+        a cold start never flashes white before Compose draws. Both system bars
+        are transparent; BdTheme draws light glyphs over the dark ground.
+    -->
+    <style name="Theme.BirthdayReminderApp" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/bd_ground</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
-
-    <style name="Theme.BirthdayReminderApp" parent="Base.Theme.BirthdayReminderApp" />
 </resources>

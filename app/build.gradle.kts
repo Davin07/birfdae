@@ -133,7 +133,6 @@ dependencies {
     // Material Icons Extended
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.coil-kt:coil-compose:2.5.0")
-    implementation("androidx.compose.ui:ui-text-google-fonts:1.6.0")
 
     // Timber for logging
     implementation("com.jakewharton.timber:timber:5.0.1")

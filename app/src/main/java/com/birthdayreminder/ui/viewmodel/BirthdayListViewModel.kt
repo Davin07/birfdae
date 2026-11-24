@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.birthdayreminder.domain.error.ErrorHandler
 import com.birthdayreminder.domain.error.ErrorResult
 import com.birthdayreminder.domain.model.BirthdayWithCountdown
+import com.birthdayreminder.domain.model.HeroOccasion
 import com.birthdayreminder.domain.model.HeroPerson
 import com.birthdayreminder.domain.model.HomeHero
 import com.birthdayreminder.domain.model.HomeHeroCopy
@@ -116,18 +117,26 @@ class BirthdayListViewModel
          * @param birthdays the list, already sorted by next occurrence
          */
         private suspend fun loadHero(birthdays: List<BirthdayWithCountdown>) {
+            // A person shown in the overdue group must not also be the hero:
+            // the same name twice on one screen reads as a bug.
+            val overdueIds =
+                birthdays.mapNotNull { OverdueCalculator.overdueFor(it.birthday)?.id }.toSet()
             val dueToday =
                 birthdays
-                    .filter { it.isToday && !isSkipped(it) }
+                    .filter { it.isToday && !isSkipped(it) && it.id !in overdueIds }
                     .map { it.toHeroPerson() }
-            val nextUp = birthdays.firstOrNull { !it.isToday && !isSkipped(it) }?.toHeroPerson()
+            val nextUp =
+                birthdays
+                    .firstOrNull { !it.isToday && !isSkipped(it) && it.id !in overdueIds }
+                    ?.toHeroPerson()
 
             val hero =
                 if (dueToday.isEmpty() && nextUp == null) {
                     null
                 } else {
                     val subject = dueToday.firstOrNull() ?: nextUp!!
-                    val birthday = birthdays.first { it.birthday.id == subject.birthdayId }.birthday
+                    val subjectItem = birthdays.first { it.birthday.id == subject.birthdayId }
+                    val birthday = subjectItem.birthday
                     val streak =
                         getReminderStreakUseCase(
                             birthdayId = birthday.id,
@@ -135,7 +144,17 @@ class BirthdayListViewModel
                             birthDate = birthday.birthDate,
                             createdAt = birthday.createdAt,
                         )
-                    HomeHeroCopy.build(dueOn = dueToday, nextUp = nextUp, streak = streak)
+                    HomeHeroCopy.build(
+                        dueOn = dueToday,
+                        nextUp = nextUp,
+                        streak = streak,
+                        occasion =
+                            HeroOccasion(
+                                nextOccurrence = subjectItem.nextOccurrence,
+                                daysUntil = subjectItem.daysUntilNext,
+                                advanceDays = birthday.advanceNotificationDays,
+                            ),
+                    )
                 }
 
             _uiState.value = _uiState.value.copy(hero = hero)
@@ -149,6 +168,7 @@ class BirthdayListViewModel
                 birthdayId = birthday.id,
                 name = birthday.name,
                 ageTurning = age,
+                relationship = birthday.relationship,
             )
 
         /**

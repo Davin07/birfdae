@@ -50,7 +50,7 @@ class WizardStep3Test {
             ReminderSummary.of(state(advanceNotificationDays = 3)),
         )
         assertEquals(
-            "9:00 AM · 1 week before",
+            "9:00 AM · 7 days before",
             ReminderSummary.of(state(advanceNotificationDays = 7)),
         )
     }

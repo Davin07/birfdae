@@ -2,7 +2,6 @@ package com.birthdayreminder.ui.screens
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -10,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.birthdayreminder.HiltTestActivity
-import com.birthdayreminder.ui.theme.BirthdayReminderAppTheme
+import com.birthdayreminder.ui.theme.BdTheme
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
@@ -39,7 +38,7 @@ class CalendarScreenTest {
     @Test
     fun displaysNavigationButtons() {
         composeTestRule.setContent {
-            BirthdayReminderAppTheme {
+            BdTheme {
                 CalendarScreen()
             }
         }
@@ -51,12 +50,12 @@ class CalendarScreenTest {
     @Test
     fun displaysDaysOfWeek() {
         composeTestRule.setContent {
-            BirthdayReminderAppTheme {
+            BdTheme {
                 CalendarScreen()
             }
         }
 
-        // The Saffron calendar uses single-letter headers, not "Sun"/"Mon".
+        // The calendar uses single-letter headers, not "Sun"/"Mon".
         listOf("M", "T", "W", "T", "F", "S", "S").forEach { initial ->
             composeTestRule.onAllNodesWithText(initial).onFirst().assertIsDisplayed()
         }
@@ -65,7 +64,7 @@ class CalendarScreenTest {
     @Test
     fun monthArrows_changeTheVisibleMonth() {
         composeTestRule.setContent {
-            BirthdayReminderAppTheme {
+            BdTheme {
                 CalendarScreen()
             }
         }
@@ -79,11 +78,10 @@ class CalendarScreenTest {
         assert(before != after) { "Month caption did not change: $before" }
     }
 
-    /** The caption is the only text on screen that carries a four-digit year. */
+    /** The month bar's caption, tagged so the year alone cannot satisfy it. */
     private fun currentMonthCaption(): String =
         composeTestRule
-            .onAllNodes(hasText("20", substring = true))
-            .onFirst()
+            .onNodeWithContentDescription("Visible month")
             .fetchSemanticsNode()
             .config[SemanticsProperties.Text]
             .joinToString()

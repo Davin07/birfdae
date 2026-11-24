@@ -9,18 +9,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
-import com.birthdayreminder.data.settings.SettingsRepository
 import com.birthdayreminder.ui.BirthdayApp
-import com.birthdayreminder.ui.theme.BirthdayReminderAppTheme
+import com.birthdayreminder.ui.theme.BdTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -28,8 +25,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    @Inject lateinit var settingsRepository: SettingsRepository
-
     @Inject lateinit var reminderRecorder: NotificationTapRecorder
 
     /**
@@ -46,15 +41,7 @@ class MainActivity : ComponentActivity() {
         consumeNotificationIntent(intent)
 
         setContent {
-            val isMaterialYouEnabled by settingsRepository.isMaterialYouEnabled.collectAsState(initial = false)
-            // Follow the system light/dark setting. This used to be hard-coded
-            // to true, which made the app dark-only.
-            val useDarkTheme = isSystemInDarkTheme()
-
-            BirthdayReminderAppTheme(
-                darkTheme = useDarkTheme,
-                dynamicColor = isMaterialYouEnabled,
-            ) {
+            BdTheme {
                 RequestNotificationPermission()
 
                 BirthdayApp(
@@ -142,7 +129,7 @@ private fun RequestNotificationPermission() {
 )
 @Composable
 fun birthdayAppPreview() {
-    BirthdayReminderAppTheme {
+    BdTheme {
         BirthdayApp()
     }
 }

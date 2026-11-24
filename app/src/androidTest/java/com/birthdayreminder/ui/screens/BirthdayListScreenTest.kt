@@ -1,194 +1,174 @@
 package com.birthdayreminder.ui.screens
 
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.birthdayreminder.HiltTestActivity
-import com.birthdayreminder.ui.theme.BirthdayReminderAppTheme
+import androidx.compose.ui.unit.dp
+import com.birthdayreminder.data.local.entity.Birthday
+import com.birthdayreminder.domain.model.BirthdayWithCountdown
+import com.birthdayreminder.domain.model.OverdueBirthday
+import com.birthdayreminder.ui.theme.BdTheme
 import com.birthdayreminder.ui.viewmodel.BirthdayListUiState
-import dagger.hilt.android.testing.HiltAndroidRule
-import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
- * [BirthdayListScreen] injects its own ViewModel, so this needs the Hilt host.
- *
- * The previous version used `createComposeRule` (no Hilt component) and
- * asserted pre-redesign copy -- "Birthdays", "Add Birthday", "No birthdays yet"
- * and "Add your first birthday to get started!" none of which the Saffron
- * screen renders any more. Assertions below match the current copy.
+ * Home and All birthdays are stateless below their ViewModels, so these tests
+ * render the bodies directly and do not need Hilt.
  */
-@HiltAndroidTest
-@RunWith(AndroidJUnit4::class)
 class BirthdayListScreenTest {
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
+    @get:Rule
+    val composeTestRule = createComposeRule()
 
-    @get:Rule(order = 1)
-    val composeTestRule = createAndroidComposeRule<HiltTestActivity>()
-
-    @Before
-    fun setUp() {
-        hiltRule.inject()
-    }
+    private val today = LocalDate.of(2026, 11, 9)
 
     @Test
-    fun displaysUpcomingHeading() {
+    fun homeEmptyState_usesTheNewCopy() {
         composeTestRule.setContent {
-            BirthdayReminderAppTheme {
-                BirthdayListContent(
+            BdTheme {
+                HomeContent(
                     uiState = BirthdayListUiState(birthdays = emptyList(), isLoading = false),
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("Upcoming").assertIsDisplayed()
-    }
-
-    @Test
-    fun displaysEmptyState_whenNoBirthdays() {
-        composeTestRule.setContent {
-            BirthdayReminderAppTheme {
-                BirthdayListContent(
-                    uiState = BirthdayListUiState(birthdays = emptyList(), isLoading = false),
+                    today = today,
+                    bottomPadding = 0.dp,
                 )
             }
         }
 
         composeTestRule.onNodeWithText("No birthdays yet").assertIsDisplayed()
         composeTestRule
-            .onNodeWithText("Add the people you'd be sad to forget. About fifteen seconds each.")
+            .onNodeWithText("Add the first one and we’ll remind you in time — on the day, or up to two weeks before.")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add a birthday").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeEmptyState_ctaCallsAdd() {
+        var added = false
+        composeTestRule.setContent {
+            BdTheme {
+                HomeContent(
+                    uiState = BirthdayListUiState(birthdays = emptyList(), isLoading = false),
+                    today = today,
+                    onAddBirthday = { added = true },
+                    bottomPadding = 0.dp,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Add a birthday").performClick()
+        assertTrue(added)
+    }
+
+    @Test
+    fun homeOverdueGroup_showsTheLateCount() {
+        val late = overdue("Late Person", daysOverdue = 3)
+        composeTestRule.setContent {
+            BdTheme {
+                HomeContent(
+                    uiState =
+                        BirthdayListUiState(
+                            birthdays = listOf(mockBirthday("Late Person", 250, id = 1L)),
+                            overdue = listOf(late),
+                            isLoading = false,
+                        ),
+                    today = today,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("OVERDUE").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Late Person").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DAYS LATE").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeComingUp_showsAnUpcomingPerson() {
+        composeTestRule.setContent {
+            BdTheme {
+                HomeContent(
+                    uiState =
+                        BirthdayListUiState(
+                            birthdays = listOf(mockBirthday("Mum", 12)),
+                            isLoading = false,
+                        ),
+                    today = today,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Coming up").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription("Mum, 21 November, turns 68, 12 days")
             .assertIsDisplayed()
     }
 
     @Test
-    fun displaysBirthday_whenBirthdaysExist() {
+    fun listShowsPageTitleMonthHeaderAndRow() {
         composeTestRule.setContent {
-            BirthdayReminderAppTheme {
+            BdTheme {
                 BirthdayListContent(
                     uiState =
                         BirthdayListUiState(
-                            birthdays = listOf(mockBirthday("Test Person", 10)),
+                            birthdays = listOf(mockBirthday("Mum", 12)),
                             isLoading = false,
                         ),
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Test Person").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Birthdays").assertIsDisplayed()
+        composeTestRule.onNodeWithText("NOVEMBER").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription("Mum, 21 November, turns 68, 12 days")
+            .assertIsDisplayed()
     }
 
     @Test
-    fun displaysTheOverdueSection_whenABirthdayHasPassed() {
-        val late =
-            com.birthdayreminder.domain.model.OverdueBirthday(
-                birthday = mockBirthday("Late Person", 0).birthday,
-                occurredOn = java.time.LocalDate.now().minusDays(3),
-                daysOverdue = 3,
-            )
-
+    fun listEmptyState_usesTheNewCopy() {
         composeTestRule.setContent {
-            BirthdayReminderAppTheme {
-                BirthdayListContent(
-                    uiState =
-                        BirthdayListUiState(
-                            birthdays = listOf(mockBirthday("Test Person", 10, id = 2L)),
-                            overdue = listOf(late),
-                            isLoading = false,
-                        ),
-                )
-            }
-        }
-
-        // No "Needs a moment" heading: the card's own eyebrow already says how
-        // long ago the birthday was, and the heading stated it twice in weaker
-        // words. The heading that does follow the card is the one that names
-        // what comes next.
-        composeTestRule.onNodeWithText("Late Person").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Coming up").assertIsDisplayed()
-    }
-
-    @Test
-    fun doesNotRepeatAnOverduePersonInTheList() {
-        // The card says the date has passed; the list must not then show the
-        // same person as still upcoming. Both were individually correct and
-        // together read as a bug.
-        val overduePerson = mockBirthday("Late Person", 250)
-        val late =
-            com.birthdayreminder.domain.model.OverdueBirthday(
-                birthday = overduePerson.birthday,
-                occurredOn = java.time.LocalDate.now().minusDays(3),
-                daysOverdue = 3,
-            )
-
-        composeTestRule.setContent {
-            BirthdayReminderAppTheme {
-                BirthdayListContent(
-                    uiState =
-                        BirthdayListUiState(
-                            // Distinct ids: mockBirthday defaults both to
-                            // 1L, which would make the exclusion remove the
-                            // wrong person and pass for the wrong reason.
-                            birthdays =
-                                listOf(
-                                    overduePerson,
-                                    mockBirthday("Test Person", 10, id = 2L),
-                                ),
-                            overdue = listOf(late),
-                            isLoading = false,
-                        ),
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("Late Person").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Test Person").assertCountEquals(1)
-    }
-
-    @Test
-    fun callsOnAddBirthday_whenTheEmptyStateIsTapped() {
-        var addTapped = false
-
-        composeTestRule.setContent {
-            BirthdayReminderAppTheme {
+            BdTheme {
                 BirthdayListContent(
                     uiState = BirthdayListUiState(birthdays = emptyList(), isLoading = false),
-                    onAddBirthday = { addTapped = true },
+                    bottomPadding = 0.dp,
                 )
             }
         }
 
-        composeTestRule.onNodeWithText("Add your first birthday").performClick()
-
-        assertTrue(addTapped)
+        composeTestRule.onNodeWithText("No birthdays yet").assertIsDisplayed()
     }
 
     private fun mockBirthday(
         name: String,
         daysUntilNext: Int,
         id: Long = 1L,
-    ) = com.birthdayreminder.domain.model.BirthdayWithCountdown(
+    ) = BirthdayWithCountdown(
         birthday =
-            com.birthdayreminder.data.local.entity.Birthday(
+            Birthday(
                 id = id,
                 name = name,
-                birthDate = java.time.LocalDate.of(1990, 6, 15),
+                birthDate = LocalDate.of(1958, 11, 21),
                 notes = null,
                 notificationsEnabled = true,
-                advanceNotificationDays = 0,
-                createdAt = java.time.LocalDateTime.now(),
+                advanceNotificationDays = 7,
+                createdAt = LocalDateTime.of(2026, 1, 1, 9, 0),
             ),
         daysUntilNext = daysUntilNext,
-        nextOccurrence = java.time.LocalDate.now().plusDays(daysUntilNext.toLong()),
+        nextOccurrence = today.plusDays(daysUntilNext.toLong()),
         isToday = daysUntilNext == 0,
-        age = 30,
+        age = 68,
+    )
+
+    private fun overdue(
+        name: String,
+        daysOverdue: Int,
+    ) = OverdueBirthday(
+        birthday = mockBirthday(name, 250).birthday,
+        occurredOn = today.minusDays(daysOverdue.toLong()),
+        daysOverdue = daysOverdue,
     )
 }

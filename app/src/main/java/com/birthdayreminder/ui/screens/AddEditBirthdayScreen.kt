@@ -4,62 +4,95 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DisplayMode
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.birthdayreminder.domain.model.Relationship
 import com.birthdayreminder.domain.util.AgeUtils
 import com.birthdayreminder.domain.util.ZodiacUtils
 import com.birthdayreminder.ui.card.CardTone
-import com.birthdayreminder.ui.components.birfdae.SaffronAvatarPicker
-import com.birthdayreminder.ui.components.birfdae.SaffronBackground
-import com.birthdayreminder.ui.components.birfdae.SaffronButton
-import com.birthdayreminder.ui.components.birfdae.SaffronChipRow
-import com.birthdayreminder.ui.components.birfdae.SaffronTextField
-import com.birthdayreminder.ui.components.birfdae.SaffronTokens
-import com.birthdayreminder.ui.components.birfdae.SectionHeader
-import com.birthdayreminder.ui.components.birfdae.SectionSubhead
-import com.birthdayreminder.ui.components.birfdae.SurfaceCard
+import com.birthdayreminder.ui.components.ErrorDialog
+import com.birthdayreminder.ui.components.birfdae.BdAurora
+import com.birthdayreminder.ui.components.birfdae.BdCalendarCard
+import com.birthdayreminder.ui.components.birfdae.BdCapsLabel
+import com.birthdayreminder.ui.components.birfdae.BdChipRow
+import com.birthdayreminder.ui.components.birfdae.BdDateChip
+import com.birthdayreminder.ui.components.birfdae.BdGlassCard
+import com.birthdayreminder.ui.components.birfdae.BdIcon
+import com.birthdayreminder.ui.components.birfdae.BdIconButton
+import com.birthdayreminder.ui.components.birfdae.BdIconView
+import com.birthdayreminder.ui.components.birfdae.BdPortraitPicker
+import com.birthdayreminder.ui.components.birfdae.BdPrimaryButton
+import com.birthdayreminder.ui.components.birfdae.BdRelationChip
+import com.birthdayreminder.ui.components.birfdae.BdScreen
+import com.birthdayreminder.ui.components.birfdae.BdSettingsRow
+import com.birthdayreminder.ui.components.birfdae.BdSettingsToggleRow
+import com.birthdayreminder.ui.components.birfdae.BdStepProgress
+import com.birthdayreminder.ui.components.birfdae.BdTextField
+import com.birthdayreminder.ui.components.birfdae.ChipScale
+import com.birthdayreminder.ui.components.birfdae.chipMonthLabel
+import com.birthdayreminder.ui.theme.BdType
+import com.birthdayreminder.ui.theme.LocalBdColors
 import com.birthdayreminder.ui.viewmodel.AddEditBirthdayUiState
 import com.birthdayreminder.ui.viewmodel.AddEditBirthdayViewModel
-import java.time.Instant
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.time.MonthDay
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The three-step add/edit wizard.
+ *
+ * @param birthdayId the person to edit, or null for a new birthday
+ * @param onNavigateBack leaves the wizard
+ * @param viewModel the wizard's ViewModel
+ */
 @Composable
 fun AddEditBirthdayScreen(
     birthdayId: Long? = null,
@@ -67,11 +100,10 @@ fun AddEditBirthdayScreen(
     viewModel: AddEditBirthdayViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scrollState = rememberScrollState()
 
-    LaunchedEffect(birthdayId) {
-        viewModel.initializeForm(birthdayId)
-    }
-
+    LaunchedEffect(birthdayId) { viewModel.initializeForm(birthdayId) }
+    LaunchedEffect(uiState.step) { scrollState.scrollTo(0) }
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
             onNavigateBack()
@@ -79,440 +111,583 @@ fun AddEditBirthdayScreen(
         }
     }
 
-    SaffronBackground {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SectionHeader(
-                title = if (uiState.isEditMode) "Edit Birthday" else "Add a birthday",
-                onBackClick = {
-                    if (uiState.step > 1) {
-                        viewModel.previousStep()
-                    } else {
-                        onNavigateBack()
-                    }
-                },
-            )
+    val aurora =
+        when (uiState.step) {
+            1 -> BdAurora.AddStep1
+            2 -> BdAurora.Add
+            else -> BdAurora.AddStep3
+        }
+    val stepLabel =
+        when (uiState.step) {
+            1 -> "STEP 1 OF 3 · IDENTITY"
+            2 -> "STEP 2 OF 3 · DATE"
+            else -> "STEP 3 OF 3 · PERSONALIZE"
+        }
 
-            // Content Area
+    BdScreen(aurora = aurora) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BdIconButton(
+                    onClick = {
+                        if (uiState.step > 1) viewModel.previousStep() else onNavigateBack()
+                    },
+                    icon = BdIcon.Back,
+                    contentDescription = "Back",
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = if (uiState.isEditMode) "Edit birthday" else "Add birthday",
+                        style = BdType.rowName.copy(fontWeight = FontWeight(500)),
+                        color = LocalBdColors.current.ink,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(stepLabel, style = BdType.stepLabel, color = LocalBdColors.current.muted)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            BdStepProgress(step = uiState.step)
+
             Column(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .padding(horizontal = SaffronTokens.gutter)
-                        .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(SaffronTokens.space20),
+                        .padding(bottom = 16.dp)
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 20.dp),
             ) {
-                // Step Indicator
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "Step ${uiState.step} of 3",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text =
-                            when (uiState.step) {
-                                1 -> "Identity"
-                                2 -> "Date"
-                                else -> "Personalize"
-                            },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                // Progress Bar
-                Box(
-                    modifier =
-                        Modifier.fillMaxWidth().height(
-                            4.dp,
-                        ).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth(
-                                uiState.step / 3f,
-                            ).height(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
-                    )
-                }
-
                 when (uiState.step) {
                     1 -> Step1Identity(uiState, viewModel)
                     2 -> Step2Date(uiState, viewModel)
-                    3 -> Step3Personalization(uiState, viewModel)
+                    else -> Step3Personalization(uiState, viewModel)
                 }
-
-                Spacer(modifier = Modifier.height(80.dp))
+                Spacer(Modifier.height(24.dp))
             }
 
-            // Bottom Action Bar
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .imePadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // The button stays disabled until the step is valid, but the
-                // reason is always stated above it. A disabled control with no
-                // explanation is the most common complaint in form review.
-                //
-                // A Column, not a Box: as siblings in a Box the message and the
-                // button occupied the same place and the message rendered
-                // *inside* the button, half-legible on its disabled fill.
-                val stepError = viewModel.currentStepError()
-
-                if (stepError != null) {
+                val stepHint =
+                    when (uiState.step) {
+                        1 -> "Add a name to continue"
+                        2 -> "Pick a date to continue"
+                        else -> null
+                    }
+                if (stepHint != null && !canProceed(uiState)) {
                     Text(
-                        text = stepError,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stepHint,
+                        style = BdType.toastTitle,
+                        color = LocalBdColors.current.muted,
                         textAlign = TextAlign.Center,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = SaffronTokens.space8),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     )
                 }
-
-                SaffronButton(
+                BdPrimaryButton(
+                    text =
+                        when {
+                            uiState.step < 3 -> if (uiState.step == 1) "Next · Date" else "Continue to personalize"
+                            uiState.isSaving -> "Saving…"
+                            else -> "Save birthday"
+                        },
                     onClick = {
-                        if (uiState.step < 3) {
-                            viewModel.nextStep()
-                        } else {
-                            viewModel.saveBirthday()
-                        }
+                        if (uiState.step < 3) viewModel.nextStep() else viewModel.saveBirthday()
                     },
-                    label = if (uiState.step < 3) "Continue" else "Save birthday",
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = canProceed(uiState),
+                    enabled = canProceed(uiState) && !uiState.isSaving,
+                    loading = uiState.isSaving,
+                    trailingIcon = if (uiState.step == 3) BdIcon.Check else BdIcon.ChevronRight,
                 )
             }
         }
     }
+
+    uiState.errorResult?.let { error ->
+        ErrorDialog(error = error, onDismiss = viewModel::clearError)
+    }
 }
 
-private fun canProceed(uiState: AddEditBirthdayUiState): Boolean {
-    return when (uiState.step) {
+private fun canProceed(uiState: AddEditBirthdayUiState): Boolean =
+    when (uiState.step) {
         1 -> uiState.name.isNotBlank()
         2 -> uiState.birthDate != null
         else -> true
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Step1Identity(
+private fun Step1Identity(
     uiState: AddEditBirthdayUiState,
     viewModel: AddEditBirthdayViewModel,
 ) {
     val context = LocalContext.current
     val launcher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.PickVisualMedia(),
-        ) { uri ->
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
                 try {
-                    val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    context.contentResolver.takePersistableUriPermission(uri, takeFlags)
-                } catch (e: Exception) {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                } catch (_: Exception) {
                 }
                 viewModel.updateImageUri(uri.toString())
             }
         }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(40.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-    ) {
-        // Image Picker
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SaffronAvatarPicker(
-                imageUri = uiState.imageUri,
+    StepBlock(step = 1, index = 0) {
+        Spacer(Modifier.height(20.dp))
+        Text("Who’s the birthday for?", style = BdType.addTitle, color = LocalBdColors.current.ink)
+        Spacer(Modifier.height(7.dp))
+        Text("A name is enough to begin.", style = BdType.body, color = LocalBdColors.current.muted)
+    }
+    StepBlock(step = 1, index = 1) {
+        Spacer(Modifier.height(22.dp))
+        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            BdPortraitPicker(
+                initial = uiState.name.trim().firstOrNull()?.uppercase(Locale.US) ?: "?",
                 onClick = {
-                    launcher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
+                    launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
+                caption = uiState.name.trim().takeIf { it.isNotEmpty() }?.let { "$it · add a photo" },
             )
-            Text(
-                text = if (uiState.imageUri == null) "Add a photo" else "Change photo",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // Inputs
-        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            SaffronTextField(
-                value = uiState.name,
-                onValueChange = { viewModel.updateName(it) },
-                label = "Name",
-                modifier = Modifier.fillMaxWidth(),
-                isError = uiState.nameError != null,
-                errorMessage = uiState.nameError,
-            )
-
-            // Relationship
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "RELATIONSHIP",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // The same vocabulary Search filters by. The two used to be
-                // independent lists, which meant a person saved as "Work" could
-                // not be found by the relationship they were tagged with.
-                SaffronChipRow(
-                    chips = Relationship.all,
-                    // A person saved under the old wizard's vocabulary ("Friend",
-                    // "Work", "Acquaintance") must still show its chip as chosen,
-                    // or the value silently looks unset and saving would clear it.
-                    // Null when nothing is stored or the stored value is not
-                    // one of the six, so no chip is shown as chosen. Defaulting
-                    // to the first would pre-select a relationship the user
-                    // never picked, and every saved person would silently
-                    // acquire it.
-                    selected = Relationship.fromStored(uiState.relationship),
-                    labelOf = { it.label },
-                    onSelect = { viewModel.updateRelationship(it.stored) },
-                )
-            }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun Step2Date(
-    uiState: AddEditBirthdayUiState,
-    viewModel: AddEditBirthdayViewModel,
-) {
-    val datePickerState =
-        rememberDatePickerState(
-            initialSelectedDateMillis = uiState.birthDate?.toEpochDay()?.times(24 * 60 * 60 * 1000),
-            initialDisplayMode = DisplayMode.Picker,
-            selectableDates =
-                object : SelectableDates {
-                    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                        return utcTimeMillis <= System.currentTimeMillis()
-                    }
-
-                    override fun isSelectableYear(year: Int): Boolean {
-                        return year <= java.time.LocalDate.now().year
-                    }
-                },
+    StepBlock(step = 1, index = 2) {
+        Spacer(Modifier.height(26.dp))
+        BdTextField(
+            value = uiState.name,
+            onValueChange = viewModel::updateName,
+            label = "Name",
+            placeholder = "Name",
+            hint = "32 characters max",
+            isError = uiState.nameError != null,
+            errorMessage = uiState.nameError,
+            maxLength = 32,
         )
-
-    LaunchedEffect(datePickerState.selectedDateMillis) {
-        datePickerState.selectedDateMillis?.let { millis ->
-            val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
-            viewModel.updateBirthDate(date)
-        }
     }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    StepBlock(step = 1, index = 3) {
+        Spacer(Modifier.height(20.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            BdCapsLabel("Relationship")
+            Spacer(Modifier.weight(1f))
+            Text("Shapes the wording", style = BdType.toastMeta, color = LocalBdColors.current.muted)
+        }
+        Spacer(Modifier.height(8.dp))
+        val selected = Relationship.fromStored(uiState.relationship)
+        Relationship.all.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { relationship ->
+                    BdRelationChip(
+                        text = relationship.label,
+                        selected = selected == relationship,
+                        onClick = { viewModel.updateRelationship(relationship.stored) },
+                        wide = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Text(
-            text = "When is their birthday?",
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground,
+            text =
+                "We sort birthdays by how close they are, not by relationship. " +
+                    "This only changes the line under the name.",
+            style = BdType.toastMeta,
+            color = LocalBdColors.current.muted,
         )
+    }
+    StepBlock(step = 1, index = 4) {
+        Spacer(Modifier.height(18.dp))
+        RuleCard(
+            icon = BdIcon.Calendar,
+            title = "Up next",
+            body = "Their birthday, the turning age and their zodiac.",
+        )
+    }
+}
 
-        // The date picker already refuses future years, so this is the
-        // "pick a date at all" case. It needs saying out loud, because the
-        // Continue button is disabled until a date exists.
-        uiState.birthDateError?.let { message ->
+@Composable
+private fun Step2Date(
+    uiState: AddEditBirthdayUiState,
+    viewModel: AddEditBirthdayViewModel,
+) {
+    val today = LocalDate.now()
+    var visibleMonth by rememberSaveable { mutableStateOf(YearMonth.from(uiState.birthDate ?: today)) }
+    LaunchedEffect(uiState.birthDate) {
+        uiState.birthDate?.let { visibleMonth = YearMonth.from(it) }
+    }
+
+    StepBlock(step = 2, index = 0) {
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(LocalBdColors.current.scrim)
+                    .padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("For ", style = BdType.toastMeta, color = LocalBdColors.current.muted)
             Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
+                text = uiState.name.ifBlank { "this person" },
+                style = BdType.toastTitle,
+                color = LocalBdColors.current.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "CHANGE",
+                style = BdType.capsLabel.copy(letterSpacing = 0.06.sp),
+                color = LocalBdColors.current.accent,
+                modifier = Modifier.clickable { viewModel.previousStep() }.padding(8.dp),
             )
         }
-
-        // Selected Date Card
-        SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(12.dp).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "SELECTED DATE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = uiState.birthDate?.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")) ?: "Select Date",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+        Spacer(Modifier.height(14.dp))
+        Text("When is their birthday?", style = BdType.addTitle, color = LocalBdColors.current.ink)
+        Spacer(Modifier.height(7.dp))
+        Text(
+            "The year only sets the age. We count the rest.",
+            style = BdType.body,
+            color = LocalBdColors.current.muted,
+        )
+    }
+    StepBlock(step = 2, index = 1) {
+        Spacer(Modifier.height(12.dp))
+        BdCalendarCard(
+            month = visibleMonth,
+            selectedDate = uiState.birthDate,
+            today = today,
+            birthdayDays = emptySet(),
+            onDateSelected = viewModel::updateBirthDate,
+            onPreviousMonth = { visibleMonth = visibleMonth.minusMonths(1) },
+            onNextMonth = { visibleMonth = visibleMonth.plusMonths(1) },
+            modifier = Modifier.padding(horizontal = 0.dp),
+            selectableDates = { !it.isAfter(today) },
+        )
+        uiState.birthDateError?.let { message ->
+            Spacer(Modifier.height(8.dp))
+            Text(message, style = BdType.toastMeta, color = LocalBdColors.current.urgent)
         }
-
-        // Embedded Date Picker
-        SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.height(400.dp)) {
-                DatePicker(
-                    state = datePickerState,
-                    title = null,
-                    headline = null,
-                    showModeToggle = false,
-                    modifier = Modifier.padding(0.dp),
-                    colors =
-                        DatePickerDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            todayContentColor = MaterialTheme.colorScheme.primary,
-                            selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                            dayContentColor = MaterialTheme.colorScheme.onSurface,
-                            weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                )
-            }
-        }
-
-        if (uiState.birthDate != null) {
-            val zodiac = ZodiacUtils.getZodiacSign(uiState.birthDate.month, uiState.birthDate.dayOfMonth)
-            val age = AgeUtils.calculateUpcomingAge(uiState.birthDate)
-
-            // This is the payoff for entering a year: say plainly what it buys.
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = SaffronTokens.radiusCard,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ) {
-                Column(modifier = Modifier.padding(SaffronTokens.space20)) {
-                    Text(
-                        text = "THIS UNLOCKS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Spacer(Modifier.height(SaffronTokens.space4))
-                    Text(
-                        text = "Turning $age · $zodiac",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Spacer(Modifier.height(SaffronTokens.space4))
-                    Text(
-                        text = "Their age and star sign come from this date.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+    }
+    StepBlock(step = 2, index = 2) {
+        uiState.birthDate?.let { date ->
+            val age = AgeUtils.calculateUpcomingAge(date)
+            val zodiac = ZodiacUtils.getZodiacSign(date.month, date.dayOfMonth)
+            val next = nextBirthday(date, today)
+            val days = ChronoUnit.DAYS.between(today, next)
+            Spacer(Modifier.height(12.dp))
+            BdGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = age.toString(),
+                            style = BdType.numeralTurning,
+                            color = LocalBdColors.current.ink,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "TURNING",
+                            style = BdType.capsLabel.copy(letterSpacing = 0.16.sp),
+                            color = LocalBdColors.current.muted,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("ZODIAC", style = BdType.capsLabel, color = LocalBdColors.current.muted)
+                            Text(zodiac, style = BdType.fieldValue, color = LocalBdColors.current.ink)
+                        }
+                    }
+                    val dateLine =
+                        "${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.FULL, Locale.US)} " +
+                            "${date.year} · next in $days days"
+                    Text(dateLine, style = BdType.toastMeta, color = LocalBdColors.current.muted)
                 }
             }
         }
     }
+    StepBlock(step = 2, index = 3) {
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BdCapsLabel("Remind me")
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = LeadTimeChipLabel.forDays(uiState.advanceNotificationDays),
+                style = BdType.toastMeta,
+                color = LocalBdColors.current.muted,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        BdChipRow(
+            chips = LeadTimeChipLabel.options,
+            selected = LeadTimeChipLabel.optionForDays(uiState.advanceNotificationDays),
+            labelOf = { it.label },
+            onSelect = { viewModel.updateAdvanceNotificationDays(it.days) },
+        )
+    }
 }
 
-/**
- * The wizard's last step: when to remind, and the tone of the message.
- *
- * Matches the approved concept, which frames this step as "make it worth
- * sending" rather than a notifications form. Two things changed as a result:
- * the reminder is one toggle plus three lead-time chips instead of a time
- * picker and four checkboxes, and the tone is chosen here so the card does not
- * have to ask for it on first open.
- *
- * The time picker was not a gratuitous cut -- it moves to the per-person screen,
- * where a person who cares about 9:00 AM can set it without walking the wizard
- * again. Onboarding should not ask for a preference most people will never
- * change, and asking for it here cost a whole step's worth of attention for a
- * field the user had to accept as-is.
- *
- * @param uiState the current wizard state
- * @param viewModel the wizard's view model
- */
 @Composable
-fun Step3Personalization(
+private fun Step3Personalization(
     uiState: AddEditBirthdayUiState,
     viewModel: AddEditBirthdayViewModel,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(SaffronTokens.space16),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        // The reminder toggle, as a card so it reads as the primary thing this
-        // step is about rather than as one row in a form.
-        SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Remind me",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = ReminderSummary.of(uiState),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = uiState.notificationsEnabled,
-                    onCheckedChange = viewModel::updateNotificationsEnabled,
-                    colors =
-                        SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        ),
-                )
+    val colors = LocalBdColors.current
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    val name = uiState.name.ifBlank { "them" }
+    val date = uiState.birthDate
+    val leadLabel = LeadTimeChipLabel.forDays(uiState.advanceNotificationDays)
+    val clock =
+        ReminderClock.format(
+            uiState.notificationTime ?: LocalTime.of(uiState.notificationHour, uiState.notificationMinute),
+        )
+    val timeChoice =
+        ReminderTimeChoice.of(
+            uiState.notificationTime ?: LocalTime.of(uiState.notificationHour, uiState.notificationMinute),
+        )
+    val stepSummary =
+        buildString {
+            append(uiState.name.ifBlank { "This person" })
+            date?.let {
+                append(" · ${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.FULL, Locale.US)} ${it.year}")
+                append(" · turns ${AgeUtils.calculateUpcomingAge(it)}")
             }
         }
 
-        // Lead time. Hidden rather than disabled when reminders are off: a row
-        // of unselectable chips reads as broken, and turning reminders back on
-        // should not require a second decision about when.
-        if (uiState.notificationsEnabled) {
-            SectionSubhead("Remind me earlier")
-            SaffronChipRow(
-                chips = LeadTime.options,
-                selected = LeadTime.of(uiState.advanceNotificationDays),
-                labelOf = { it.label },
-                onSelect = { viewModel.updateAdvanceNotificationDays(it.days) },
+    StepBlock(step = 3, index = 0) {
+        Spacer(Modifier.height(18.dp))
+        Text("Make it personal.", style = BdType.addTitle, color = colors.ink)
+        Spacer(Modifier.height(7.dp))
+        Text(stepSummary, style = BdType.body, color = colors.muted)
+        if (date != null) {
+            Spacer(Modifier.height(16.dp))
+            BdGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BdDateChip(
+                        top = chipMonthLabel(date, ChipScale.Hero),
+                        day = date.dayOfMonth,
+                        size = ChipScale.Row,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(uiState.name.ifBlank { "—" }, style = BdType.rowName, color = colors.ink)
+                        Text(
+                            text =
+                                listOfNotNull(
+                                    Relationship.fromStored(uiState.relationship)?.label,
+                                    ZodiacUtils.getZodiacSign(date.month, date.dayOfMonth),
+                                    "${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.SHORT, Locale.US)}",
+                                ).joinToString(" · "),
+                            style = BdType.toastMeta,
+                            color = colors.muted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    StepBlock(step = 3, index = 1) {
+        Spacer(Modifier.height(18.dp))
+        BdTextField(
+            value = uiState.notes,
+            onValueChange = viewModel::updateNotes,
+            label = "Note",
+            hint = "Only you see this",
+            placeholder = "Anything worth remembering",
+            multiline = true,
+            maxLength = 500,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    StepBlock(step = 3, index = 2) {
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            BdCapsLabel("Message tone")
+            Spacer(Modifier.weight(1f))
+            Text(
+                "Only changes the wording.",
+                style = BdType.toastMeta,
+                color = colors.muted,
             )
         }
-
-        SectionSubhead("Message tone")
-        SaffronChipRow(
+        Spacer(Modifier.height(8.dp))
+        BdChipRow(
             chips = CardTone.entries.toList(),
             selected = uiState.cardTone,
             labelOf = { it.label },
             onSelect = viewModel::updateCardTone,
         )
-
-        // Says out loud what the tone control does not, because the one
-        // surprising thing about the card is that re-picking a tone never
-        // changes its colours.
+    }
+    StepBlock(step = 3, index = 3) {
+        Spacer(Modifier.height(16.dp))
+        BdGlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Text(
+                    text = "REMINDER FOR ${uiState.name.uppercase(Locale.US).ifBlank { "THIS PERSON" }}",
+                    style = BdType.capsLabel,
+                    color = colors.muted,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
+                BdSettingsToggleRow(
+                    title = "Remind me",
+                    checked = uiState.notificationsEnabled,
+                    onCheckedChange = viewModel::updateNotificationsEnabled,
+                    showDivider = false,
+                )
+                if (uiState.notificationsEnabled) {
+                    BdSettingsRow(
+                        title = "Lead time",
+                        showDivider = false,
+                        onClick = { expanded = if (expanded == "lead") null else "lead" },
+                        trailing = { SettingsValue(leadLabel) },
+                    )
+                    if (expanded == "lead") {
+                        BdChipRow(
+                            chips = LeadTimeChipLabel.options,
+                            selected = LeadTimeChipLabel.optionForDays(uiState.advanceNotificationDays),
+                            labelOf = { it.label },
+                            onSelect = { viewModel.updateAdvanceNotificationDays(it.days) },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                    BdSettingsRow(
+                        title = "Reminder time",
+                        onClick = { expanded = if (expanded == "time") null else "time" },
+                        trailing = { SettingsValue(clock) },
+                    )
+                    if (expanded == "time") {
+                        BdChipRow(
+                            chips = ReminderTimeChoice.options,
+                            selected = timeChoice,
+                            labelOf = { it.label },
+                            onSelect = { choice ->
+                                viewModel.updateNotificationTime(LocalTime.of(choice.hour, choice.minute))
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    StepBlock(step = 3, index = 4) {
+        if (uiState.notificationsEnabled) {
+            Spacer(Modifier.height(12.dp))
+            RuleCard(
+                icon = BdIcon.Bell,
+                title = "Just for $name",
+                body = "$leadLabel at $clock.",
+            )
+        }
+        Spacer(Modifier.height(14.dp))
         Text(
-            text = "Only changes the wording. The colours come from ${uiState.name.ifBlank { "their" }} birth date.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text =
+                if (uiState.notificationsEnabled) {
+                    "We’ll notify you on $clock — $leadLabel before."
+                } else {
+                    "Reminders are off for $name."
+                },
+            style = BdType.toastMeta,
+            color = colors.muted,
         )
     }
 }
 
-/**
- * How long before the birthday to remind someone.
- *
- * Days, not a label: the wizard stores an offset in days and the concept's
- * chips are the only place it is chosen, so the mapping lives here and is
- * tested rather than being spelled out at each call site.
- *
- * @property days the offset stored on the birthday
- * @property label what the chip shows
- */
+@Composable
+private fun StepBlock(
+    step: Int,
+    index: Int,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val risePx = with(LocalDensity.current) { 12.dp.roundToPx() }
+    val reveal = remember(step) { Animatable(0f) }
+    LaunchedEffect(step) {
+        reveal.snapTo(0f)
+        delay(index * 40L)
+        reveal.animateTo(1f, tween(220, easing = LinearEasing))
+    }
+    Column(
+        modifier =
+            Modifier.graphicsLayer {
+                alpha = reveal.value
+                translationY = (1f - reveal.value) * risePx
+            },
+        content = content,
+    )
+}
+
+@Composable
+private fun SettingsValue(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = BdType.settingsRowValue, color = LocalBdColors.current.muted)
+        Spacer(Modifier.width(6.dp))
+        BdIconView(BdIcon.ChevronRight, 12.dp, LocalBdColors.current.ink.copy(alpha = 0.55f))
+    }
+}
+
+@Composable
+private fun RuleCard(
+    icon: BdIcon,
+    title: String,
+    body: String,
+) {
+    val colors = LocalBdColors.current
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.scrim)
+                .drawBehind {
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.08f),
+                        size = size,
+                        cornerRadius = CornerRadius(12.dp.toPx()),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
+                .padding(11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.accent.copy(alpha = 0.12f))
+                    .padding(7.dp),
+        ) {
+            BdIconView(icon, 14.dp, colors.accent)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, style = BdType.toastTitle, color = colors.ink)
+            Text(body, style = BdType.toastMeta, color = colors.muted)
+        }
+    }
+}
+
+private fun nextBirthday(
+    birthDate: LocalDate,
+    today: LocalDate,
+): LocalDate {
+    val monthDay = MonthDay.of(birthDate.monthValue, birthDate.dayOfMonth)
+    val thisYear = monthDay.atYear(today.year)
+    return if (thisYear.isBefore(today)) thisYear.plusYears(1) else thisYear
+}
+
+/** How long before the birthday to remind someone. */
 enum class LeadTime(
     val days: Int,
     val label: String,
@@ -525,64 +700,29 @@ enum class LeadTime(
     companion object {
         val options: List<LeadTime> = entries.toList()
 
-        /**
-         * The option matching a stored offset, falling back to the safest one.
-         *
-         * A birthday saved before this step existed carries 0, meaning "on the
-         * day", which is not a chip. Falling back to 3 days would silently
-         * change when someone is notified, so this returns 1: the reminder
-         * still arrives, just not further ahead than before.
-         *
-         * @param days the stored advance offset
-         */
         fun of(days: Int): LeadTime = entries.firstOrNull { it.days == days } ?: ONE_DAY
     }
 }
 
-/**
- * The line under the "Remind me" toggle, describing what is actually set.
- *
- * @param uiState the current wizard state
- */
+/** The line under the "Remind me" toggle. */
 object ReminderSummary {
-    /**
-     * @param uiState the current wizard state
-     */
     fun of(uiState: AddEditBirthdayUiState): String {
         if (!uiState.notificationsEnabled) return "Off"
         val time = uiState.notificationTime
         val clock = if (time == null) DEFAULT_CLOCK else ReminderClock.format(time)
-        // The label for the value actually stored, not the nearest chip. A
-        // 5-day offset has no chip but is storable, and a line claiming
-        // "1 day" for it would describe a reminder the user did not ask for.
-        // Never the enum instance either: that prints "ONE_DAY".
         val lead = LeadTimeChipLabel.forDays(uiState.advanceNotificationDays)
         return "$clock · $lead before"
     }
 
-    /** The app's default reminder time, when nothing has been chosen. */
     const val DEFAULT_CLOCK: String = "9:00 AM"
 }
 
-/**
- * Formats a reminder time the way the concept shows it.
- *
- * 12-hour with a space before the meridiem, so "9:00 AM" and not "9:00AM" or
- * "09:00". The app's users are not all in a 24-hour locale, and the am/pm
- * marker is the version that reads correctly to both.
- */
+/** Formats a reminder time as 12-hour with a space before the meridiem. */
 object ReminderClock {
-    /**
-     * @param time the time of day
-     */
-    fun format(time: java.time.LocalTime): String {
+    fun format(time: LocalTime): String {
         val hour24 = time.hour
         val meridiem = if (hour24 < 12) "AM" else "PM"
-        val hour12 =
-            when (val h = hour24 % 12) {
-                0 -> 12
-                else -> h
-            }
+        val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
         return "%d:%02d %s".format(hour12, time.minute, meridiem)
     }
 }

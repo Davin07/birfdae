@@ -3,6 +3,7 @@ package com.birthdayreminder.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.birthdayreminder.data.notification.NotificationHelper
+import com.birthdayreminder.data.repository.BirthdayRepository
 import com.birthdayreminder.data.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,9 +16,10 @@ import javax.inject.Inject
 data class NotificationSettingsUiState(
     val areNotificationsEnabled: Boolean = false,
     val isLoading: Boolean = false,
-    val isMaterialYouEnabled: Boolean = false,
     val defaultHour: Int = 9,
     val defaultMinute: Int = 0,
+    val totalPeople: Int = 0,
+    val customReminders: Int = 0,
 )
 
 @HiltViewModel
@@ -26,6 +28,7 @@ class NotificationSettingsViewModel
     constructor(
         private val notificationHelper: NotificationHelper,
         private val settingsRepository: SettingsRepository,
+        private val birthdayRepository: BirthdayRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(NotificationSettingsUiState())
         val uiState: StateFlow<NotificationSettingsUiState> = _uiState.asStateFlow()
@@ -33,13 +36,20 @@ class NotificationSettingsViewModel
         init {
             checkNotificationPermission()
             viewModelScope.launch {
-                settingsRepository.isMaterialYouEnabled.collect { enabled ->
-                    _uiState.update { it.copy(isMaterialYouEnabled = enabled) }
+                settingsRepository.defaultNotificationTime.collect { (h, m) ->
+                    _uiState.update { it.copy(defaultHour = h, defaultMinute = m) }
                 }
             }
             viewModelScope.launch {
-                settingsRepository.defaultNotificationTime.collect { (h, m) ->
-                    _uiState.update { it.copy(defaultHour = h, defaultMinute = m) }
+                birthdayRepository.getAllBirthdays().collect { birthdays ->
+                    val custom =
+                        birthdays.count {
+                            it.notificationsEnabled &&
+                                (it.notificationTime != null || it.advanceNotificationDays != 0)
+                        }
+                    _uiState.update {
+                        it.copy(totalPeople = birthdays.size, customReminders = custom)
+                    }
                 }
             }
         }
@@ -53,12 +63,6 @@ class NotificationSettingsViewModel
 
         fun refreshNotificationStatus() {
             checkNotificationPermission()
-        }
-
-        fun toggleMaterialYou(enabled: Boolean) {
-            viewModelScope.launch {
-                settingsRepository.setMaterialYouEnabled(enabled)
-            }
         }
 
         fun updateDefaultTime(

@@ -25,6 +25,7 @@ import javax.inject.Inject
  * @property sharedYears years in which a card was shared
  * @property firstTrackedYear the earliest year that counts, so the copy can say
  *   "since 2016" rather than implying an unbounded history
+ * @property addedYear the calendar year the person was saved
  */
 data class ReminderStreak(
     val birthdayId: Long,
@@ -33,6 +34,7 @@ data class ReminderStreak(
     val trackedYears: Int,
     val sharedYears: Int,
     val firstTrackedYear: Int,
+    val addedYear: Int = firstTrackedYear,
 ) {
     /**
      * Whether there is enough history to say anything about consistency.
@@ -99,6 +101,7 @@ class GetReminderStreakUseCase
                     trackedYears = 0,
                     sharedYears = 0,
                     firstTrackedYear = firstEligible,
+                    addedYear = createdAt.year,
                 )
             }
 
@@ -122,6 +125,7 @@ class GetReminderStreakUseCase
                         events.any { it.year == year && it.sharedAt != null }
                     },
                 firstTrackedYear = firstEligible,
+                addedYear = createdAt.year,
             )
         }
     }
