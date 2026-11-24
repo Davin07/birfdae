@@ -148,9 +148,20 @@ enum class BdAccent(val colors: BdColors) {
     ;
 
     companion object {
-        /** Unknown or null storage values fall back to Aqua; never throws. */
-        fun fromStorage(raw: String?): BdAccent = entries.firstOrNull { it.name == raw } ?: Aqua
+        /**
+         * Unknown or null storage values fall back to Aqua; never throws.
+         *
+         * Older writes and hand-edited preferences may use uppercase names, so
+         * the lookup is case-insensitive. The stored form remains [name].
+         */
+        fun fromStorage(raw: String?): BdAccent {
+            val value = raw?.trim() ?: return Aqua
+            return entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: Aqua
+        }
     }
 }
 
 val LocalBdColors = staticCompositionLocalOf { AquaBdColors }
+
+/** The target accent for the current theme, before the 320 ms crossfade. */
+val LocalBdAccent = staticCompositionLocalOf { BdAccent.Aqua }

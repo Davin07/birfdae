@@ -1,6 +1,10 @@
 package com.birthdayreminder.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -11,9 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -39,14 +46,23 @@ fun BdTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val reduceMotion =
-        remember(context) {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            ) == 0f
-        }
+    var reduceMotion by remember(context) { mutableStateOf(isReduceMotionEnabled(context)) }
+
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    reduceMotion = isReduceMotionEnabled(context)
+                }
+            }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -65,7 +81,10 @@ fun BdTheme(
         }
     }
 
-    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+    CompositionLocalProvider(
+        LocalReduceMotion provides reduceMotion,
+        LocalBdAccent provides accent,
+    ) {
         val colors = animateThemeColors(accent.colors)
         CompositionLocalProvider(LocalBdColors provides colors) {
             MaterialTheme(
@@ -76,6 +95,14 @@ fun BdTheme(
         }
     }
 }
+
+/** Reads the platform animator scale; 0 means snap every app transition. */
+private fun isReduceMotionEnabled(context: Context): Boolean =
+    Settings.Global.getFloat(
+        context.contentResolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f,
+    ) == 0f
 
 /**
  * Crossfades the previous palette into [target].

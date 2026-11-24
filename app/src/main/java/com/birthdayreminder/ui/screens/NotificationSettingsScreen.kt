@@ -5,14 +5,18 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -38,6 +43,7 @@ import com.birthdayreminder.ui.components.birfdae.BdSettingsGroup
 import com.birthdayreminder.ui.components.birfdae.BdSettingsRow
 import com.birthdayreminder.ui.components.birfdae.BdSettingsToggleRow
 import com.birthdayreminder.ui.components.birfdae.GroupDivider
+import com.birthdayreminder.ui.theme.BdAccent
 import com.birthdayreminder.ui.theme.BdType
 import com.birthdayreminder.ui.theme.LocalBdColors
 import com.birthdayreminder.ui.viewmodel.NotificationSettingsViewModel
@@ -53,7 +59,7 @@ import java.util.Locale
  * @param onNavigateToLeadTime opens the same overrides; there is no global
  *   lead default in the data model
  * @param onNavigateToBackup opens backup & restore
- * @param onNavigateToAppearance supplied in phase 5, when the picker exists
+ * @param onNavigateToAppearance opens the accent picker
  * @param viewModel screen ViewModel
  */
 @Composable
@@ -63,7 +69,7 @@ fun NotificationSettingsScreen(
     onNavigateToPerPerson: () -> Unit,
     onNavigateToLeadTime: () -> Unit,
     onNavigateToBackup: () -> Unit,
-    onNavigateToAppearance: (() -> Unit)? = null,
+    onNavigateToAppearance: () -> Unit,
     viewModel: NotificationSettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -155,20 +161,18 @@ fun NotificationSettingsScreen(
                             trailing = { TrailingValue("Open") },
                         )
                     }
-                    if (onNavigateToAppearance != null) {
-                        Column(modifier = Modifier.padding(vertical = 10.dp)) {
-                            GroupDivider()
-                        }
-                        BdSettingsGroup(title = "Appearance") {
-                            BdSettingsRow(
-                                title = "Appearance",
-                                subtitle = "Accent, and the aurora that follows it",
-                                icon = BdIcon.Droplet,
-                                onClick = onNavigateToAppearance,
-                                showDivider = false,
-                                trailing = { TrailingValue("Aqua") },
-                            )
-                        }
+                    Column(modifier = Modifier.padding(vertical = 10.dp)) {
+                        GroupDivider()
+                    }
+                    BdSettingsGroup(title = "Appearance") {
+                        BdSettingsRow(
+                            title = "Appearance",
+                            subtitle = "Accent, and the aurora that follows it",
+                            icon = BdIcon.Droplet,
+                            onClick = onNavigateToAppearance,
+                            showDivider = false,
+                            trailing = { AccentTrailing(uiState.accent) },
+                        )
                     }
                 }
             }
@@ -205,6 +209,24 @@ private fun TrailingValue(text: String) {
     val colors = LocalBdColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = BdType.settingsRowValue, color = colors.muted)
+        Spacer(Modifier.width(6.dp))
+        BdIconView(BdIcon.ChevronRight, 12.dp, colors.ink.copy(alpha = 0.55f))
+    }
+}
+
+@Composable
+private fun AccentTrailing(accent: BdAccent) {
+    val colors = LocalBdColors.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier =
+                Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(accent.colors.accent),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(accent.name, style = BdType.settingsRowValue, color = colors.muted)
         Spacer(Modifier.width(6.dp))
         BdIconView(BdIcon.ChevronRight, 12.dp, colors.ink.copy(alpha = 0.55f))
     }

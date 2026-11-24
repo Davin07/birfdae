@@ -11,12 +11,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
+import com.birthdayreminder.data.settings.SettingsRepository
 import com.birthdayreminder.ui.BirthdayApp
+import com.birthdayreminder.ui.theme.BdAccent
 import com.birthdayreminder.ui.theme.BdTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -26,6 +29,8 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var reminderRecorder: NotificationTapRecorder
+
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     /**
      * The person whose notification was tapped, or null.
@@ -41,7 +46,8 @@ class MainActivity : ComponentActivity() {
         consumeNotificationIntent(intent)
 
         setContent {
-            BdTheme {
+            val accent by settingsRepository.accent.collectAsState(initial = BdAccent.Aqua)
+            BdTheme(accent = accent) {
                 RequestNotificationPermission()
 
                 BirthdayApp(

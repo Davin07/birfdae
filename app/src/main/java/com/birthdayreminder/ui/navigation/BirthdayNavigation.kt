@@ -12,6 +12,7 @@ object BirthdayNavigation {
     const val SEARCH = "search"
     const val ADD_EDIT_BIRTHDAY = "add_edit_birthday"
     const val NOTIFICATION_SETTINGS = "notification_settings"
+    const val APPEARANCE = "appearance"
     const val BACKUP = "backup"
     const val PER_PERSON_REMINDERS = "per_person_reminders"
 

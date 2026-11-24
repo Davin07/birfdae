@@ -3,6 +3,8 @@ package com.birthdayreminder.ui
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import com.birthdayreminder.ui.components.birfdae.BdNavBar
 import com.birthdayreminder.ui.components.birfdae.BdTab
 import com.birthdayreminder.ui.navigation.BirthdayNavigation
 import com.birthdayreminder.ui.screens.AddEditBirthdayScreen
+import com.birthdayreminder.ui.screens.AppearanceScreen
 import com.birthdayreminder.ui.screens.BackupScreen
 import com.birthdayreminder.ui.screens.BirthdayCardScreen
 import com.birthdayreminder.ui.screens.BirthdayListScreen
@@ -66,7 +69,6 @@ fun BirthdayApp(
                 BirthdayNavigation.BIRTHDAY_LIST,
                 BirthdayNavigation.CALENDAR,
                 BirthdayNavigation.NOTIFICATION_SETTINGS,
-                BirthdayNavigation.SEARCH,
             )
     val selectedTab =
         when (route) {
@@ -172,7 +174,24 @@ fun BirthdayApp(
                     onNavigateToBackup = {
                         navController.navigate(BirthdayNavigation.BACKUP)
                     },
+                    onNavigateToAppearance = {
+                        navController.navigate(BirthdayNavigation.APPEARANCE)
+                    },
                 )
+            }
+
+            composable(
+                route = BirthdayNavigation.APPEARANCE,
+                enterTransition = {
+                    slideInHorizontally(animationSpec = tween(300)) { it } + fadeIn(tween(300))
+                },
+                exitTransition = { fadeOut(tween(300)) },
+                popEnterTransition = { fadeIn(tween(300)) },
+                popExitTransition = {
+                    slideOutHorizontally(animationSpec = tween(300)) { it } + fadeOut(tween(300))
+                },
+            ) {
+                AppearanceScreen(onNavigateBack = { navController.popBackStack() })
             }
 
             composable(BirthdayNavigation.PER_PERSON_REMINDERS) {
