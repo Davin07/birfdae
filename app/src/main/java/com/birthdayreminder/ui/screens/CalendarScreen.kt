@@ -20,8 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -40,6 +42,8 @@ import com.birthdayreminder.ui.components.birfdae.BdCapsLabel
 import com.birthdayreminder.ui.components.birfdae.BdGlassCard
 import com.birthdayreminder.ui.components.birfdae.BdIcon
 import com.birthdayreminder.ui.components.birfdae.BdIconButton
+import com.birthdayreminder.ui.components.birfdae.BdMonthYearPickerDialog
+import com.birthdayreminder.ui.components.birfdae.BdMonthYearTitle
 import com.birthdayreminder.ui.components.birfdae.BdPersonRow
 import com.birthdayreminder.ui.components.birfdae.BdScreen
 import com.birthdayreminder.ui.components.birfdae.ChipScale
@@ -79,6 +83,7 @@ fun CalendarScreen(
     val today = LocalDate.now()
     val todayMonth = remember { YearMonth.from(today) }
     val scope = rememberCoroutineScope()
+    var showJump by remember { mutableStateOf(false) }
     val pagerState =
         rememberPagerState(
             initialPage = CALENDAR_PAGE_OFFSET,
@@ -137,22 +142,12 @@ fun CalendarScreen(
                             .padding(start = 24.dp, end = 24.dp, top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = month.month.getDisplayName(TextStyle.FULL, Locale.US),
-                        style = BdType.calendarMonth,
-                        color = colors.ink,
-                        modifier =
-                            Modifier.semantics {
-                                contentDescription = "Visible month"
-                            },
+                    BdMonthYearTitle(
+                        month = month.month,
+                        year = month.year,
+                        onJump = { showJump = true },
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = month.year.toString(),
-                        style = BdType.calendarYear,
-                        color = colors.muted,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Spacer(Modifier.weight(1f))
                     BdIconButton(
                         onClick = {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
@@ -255,6 +250,18 @@ fun CalendarScreen(
                     }
                 }
             }
+        }
+        if (showJump) {
+            BdMonthYearPickerDialog(
+                initialMonth = month,
+                minYear = todayMonth.minusMonths(CALENDAR_PAGE_OFFSET.toLong()).year,
+                maxYear = todayMonth.plusMonths((CALENDAR_PAGE_COUNT - 1 - CALENDAR_PAGE_OFFSET).toLong()).year,
+                onDismissRequest = { showJump = false },
+                onConfirm = {
+                    viewModel.navigateToMonth(it)
+                    showJump = false
+                },
+            )
         }
     }
 }

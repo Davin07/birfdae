@@ -167,11 +167,19 @@ fun HomeContent(
                 }
 
                 else -> {
-                    val heroIds = uiState.hero?.people?.map { it.birthdayId }?.toSet().orEmpty()
-                    val overdueIds = uiState.overdue.map { it.id }.toSet()
+                    val heroIds =
+                        remember(uiState.hero) {
+                            uiState.hero?.people?.map { it.birthdayId }?.toSet().orEmpty()
+                        }
+                    val overdueIds =
+                        remember(uiState.overdue) {
+                            uiState.overdue.map { it.id }.toSet()
+                        }
                     val upcoming =
-                        listAfterAnnouncements(uiState.birthdays, heroIds, overdueIds)
-                            .take(4)
+                        remember(uiState.birthdays, heroIds, overdueIds) {
+                            listAfterAnnouncements(uiState.birthdays, heroIds, overdueIds)
+                                .take(4)
+                        }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),

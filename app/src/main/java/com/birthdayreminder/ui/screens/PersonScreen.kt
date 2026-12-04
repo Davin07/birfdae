@@ -532,9 +532,9 @@ private fun ReminderCard(
             Spacer(Modifier.height(13.dp))
             BdReminderTimeline(
                 today = today,
-                leadDate = today.plusDays(timelineLead.toLong()),
+                leadDate = person.nextOccurrence.minusDays(timelineLead.toLong()),
                 birthday = person.nextOccurrence,
-                fillFraction = timelineLead.toFloat() / daysUntil,
+                fillFraction = (daysUntil - timelineLead).toFloat() / daysUntil,
                 enabled = notificationsEnabled && !saving,
                 onLeadAdjust = onLeadAdjusted,
             )

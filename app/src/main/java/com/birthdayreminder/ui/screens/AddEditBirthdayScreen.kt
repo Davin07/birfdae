@@ -63,6 +63,7 @@ import com.birthdayreminder.ui.components.birfdae.BdGlassCard
 import com.birthdayreminder.ui.components.birfdae.BdIcon
 import com.birthdayreminder.ui.components.birfdae.BdIconButton
 import com.birthdayreminder.ui.components.birfdae.BdIconView
+import com.birthdayreminder.ui.components.birfdae.BdMonthYearPickerDialog
 import com.birthdayreminder.ui.components.birfdae.BdPortraitPicker
 import com.birthdayreminder.ui.components.birfdae.BdPrimaryButton
 import com.birthdayreminder.ui.components.birfdae.BdRelationChip
@@ -323,6 +324,7 @@ private fun Step2Date(
 ) {
     val today = LocalDate.now()
     var visibleMonth by rememberSaveable { mutableStateOf(YearMonth.from(uiState.birthDate ?: today)) }
+    var showJump by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.birthDate) {
         uiState.birthDate?.let { visibleMonth = YearMonth.from(it) }
     }
@@ -361,6 +363,12 @@ private fun Step2Date(
             style = BdType.body,
             color = LocalBdColors.current.muted,
         )
+        Spacer(Modifier.height(5.dp))
+        Text(
+            "Tap the month or year to jump decades.",
+            style = BdType.toastMeta,
+            color = LocalBdColors.current.accent,
+        )
     }
     StepBlock(step = 2, index = 1) {
         Spacer(Modifier.height(12.dp))
@@ -374,7 +382,20 @@ private fun Step2Date(
             onNextMonth = { visibleMonth = visibleMonth.plusMonths(1) },
             modifier = Modifier.padding(horizontal = 0.dp),
             selectableDates = { !it.isAfter(today) },
+            onJumpToMonth = { showJump = true },
         )
+        if (showJump) {
+            BdMonthYearPickerDialog(
+                initialMonth = visibleMonth,
+                minYear = 1900,
+                maxYear = today.year,
+                onDismissRequest = { showJump = false },
+                onConfirm = {
+                    visibleMonth = it
+                    showJump = false
+                },
+            )
+        }
         uiState.birthDateError?.let { message ->
             Spacer(Modifier.height(8.dp))
             Text(message, style = BdType.toastMeta, color = LocalBdColors.current.urgent)

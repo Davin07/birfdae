@@ -46,6 +46,8 @@ object BdRadii {
     val listStack = 14.dp
     val nav = 18.dp
     val navTab = 13.dp
+    val navPill = 28.dp
+    val navTabPill = 22.dp
     val chipHero = 20.dp
     val chipPerson = 24.dp
     val chipRow = 10.dp
@@ -82,6 +84,7 @@ object BdSizes {
     val iconButton = 48.dp
     val iconButtonSmall = 40.dp
     val nav = 62.dp
+    val navWidth = 304.dp
     val field = 54.dp
     val search = 46.dp
     val noteFieldMin = 108.dp
@@ -118,6 +121,10 @@ object BdMotion {
     val numeralTick = 260
     val stepAdvance = 220
     val reminder = 220
+    val navTabIn = 240
+    val navTabOut = 200
+    val navDetailIn = 300
+    val navDetailOut = 240
 
     /** CSS ease-out. */
     val easeOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)

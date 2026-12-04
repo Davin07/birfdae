@@ -1,12 +1,16 @@
 package com.birthdayreminder.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.birthdayreminder.HiltTestActivity
 import com.birthdayreminder.ui.theme.BdTheme
@@ -20,8 +24,8 @@ import org.junit.runner.RunWith
 /**
  * Exercises the real navigation graph and the three-tab shell.
  *
- * The nav labels are uppercased visually but the accessible name is the
- * sentence-case tab label, so the assertions use content descriptions.
+ * The bar shows its labels visually and exposes each tab by its accessible
+ * description, so the assertions address each tab by description.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -63,11 +67,35 @@ class BirthdayAppNavigationTest {
     }
 
     @Test
+    fun dragAcrossTheBarCommitsCalendarOnRelease() {
+        launch()
+
+        composeTestRule.onNodeWithContentDescription("Birthdays").performTouchInput {
+            swipe(
+                start = center,
+                end = center + Offset(width * 1.05f, 0f),
+                durationMillis = 300,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Calendar").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Previous month").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeDoesNotExposeThePrecomposedCalendar() {
+        launch()
+
+        composeTestRule.onNodeWithContentDescription("Previous month").assertDoesNotExist()
+    }
+
+    @Test
     fun navigatesToCalendar_whenCalendarTabClicked() {
         launch()
 
         composeTestRule.onNodeWithContentDescription("Calendar").performClick()
 
+        composeTestRule.onNodeWithContentDescription("Calendar").assertIsSelected()
         composeTestRule.onNodeWithContentDescription("Previous month").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Next month").assertIsDisplayed()
     }

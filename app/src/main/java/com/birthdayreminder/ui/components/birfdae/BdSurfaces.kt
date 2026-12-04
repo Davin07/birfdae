@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -42,7 +43,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -182,7 +182,9 @@ private data class BloomSpec(
  * Paints the three static aurora blooms behind a screen.
  *
  * The prototype's 44 px CSS blur is not a layer here: the radial falloff is
- * the blur, and the bloom is drawn once per screen.
+ * the blur, and the bloom is drawn once per screen. The shader brushes are
+ * built inside `drawWithCache`, so scrolling and high-refresh frames only
+ * submit cached draw commands instead of rebuilding three radial gradients.
  */
 @Composable
 fun BdBloom(
@@ -190,52 +192,66 @@ fun BdBloom(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalBdColors.current
-    androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
-        val screenWidth = size.width
-        val screenHeight = size.height
-
-        auroraBlooms[aurora].orEmpty().forEach { bloom ->
-            val (color, alpha) =
-                when (bloom.slot) {
-                    1 -> colors.bloom1 to colors.bloom1Alpha
-                    2 -> colors.bloom2 to colors.bloom2Alpha
-                    else -> colors.bloom3 to colors.bloom3Alpha
-                }
-            drawBloom(bloom, color, alpha, screenWidth, screenHeight)
-        }
-    }
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val screenWidth = size.width
+                    val screenHeight = size.height
+                    val paints =
+                        auroraBlooms[aurora].orEmpty().map { bloom ->
+                            val (color, alpha) =
+                                when (bloom.slot) {
+                                    1 -> colors.bloom1 to colors.bloom1Alpha
+                                    2 -> colors.bloom2 to colors.bloom2Alpha
+                                    else -> colors.bloom3 to colors.bloom3Alpha
+                                }
+                            val boxWidth = bloom.width.dp.toPx()
+                            val boxHeight = bloom.height.dp.toPx()
+                            val left = screenWidth * bloom.leftPct - if (bloom.centered) boxWidth / 2f else 0f
+                            val center =
+                                Offset(
+                                    left + boxWidth / 2f,
+                                    screenHeight - screenHeight * bloom.bottomPct - boxHeight / 2f,
+                                )
+                            val longest = max(boxWidth, boxHeight)
+                            CachedBloom(
+                                center = center,
+                                radius = longest / 2f,
+                                scaleX = boxWidth / longest,
+                                scaleY = boxHeight / longest,
+                                brush =
+                                    Brush.radialGradient(
+                                        colors = listOf(color.copy(alpha = alpha), Color.Transparent),
+                                        center = center,
+                                        radius = longest / 2f,
+                                        tileMode = TileMode.Clamp,
+                                    ),
+                            )
+                        }
+                    onDrawBehind {
+                        paints.forEach { bloom ->
+                            scale(scaleX = bloom.scaleX, scaleY = bloom.scaleY, pivot = bloom.center) {
+                                drawCircle(
+                                    brush = bloom.brush,
+                                    radius = bloom.radius,
+                                    center = bloom.center,
+                                )
+                            }
+                        }
+                    }
+                },
+    )
 }
 
-private fun DrawScope.drawBloom(
-    bloom: BloomSpec,
-    color: Color,
-    alpha: Float,
-    screenWidth: Float,
-    screenHeight: Float,
-) {
-    val boxWidth = bloom.width.dp.toPx()
-    val boxHeight = bloom.height.dp.toPx()
-    val left = screenWidth * bloom.leftPct - if (bloom.centered) boxWidth / 2f else 0f
-    val centerX = left + boxWidth / 2f
-    val centerY = screenHeight - screenHeight * bloom.bottomPct - boxHeight / 2f
-    val longest = max(boxWidth, boxHeight)
-    val center = Offset(centerX, centerY)
-
-    // The CSS boxes are ellipses; draw a circle and scale it to the box.
-    scale(scaleX = boxWidth / longest, scaleY = boxHeight / longest, pivot = center) {
-        drawCircle(
-            brush =
-                Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = alpha), Color.Transparent),
-                    center = center,
-                    radius = longest / 2f,
-                    tileMode = TileMode.Clamp,
-                ),
-            radius = longest / 2f,
-            center = center,
-        )
-    }
-}
+private data class CachedBloom(
+    val center: Offset,
+    val radius: Float,
+    val scaleX: Float,
+    val scaleY: Float,
+    val brush: Brush,
+)
 
 /** The glass surface variants; the only place their values appear. */
 enum class BdGlassVariant(
@@ -280,6 +296,17 @@ enum class BdGlassVariant(
         lipAlpha = 0.40f,
         shadowAlpha = 0.55f,
         blurRadius = 18.dp,
+        hasShadow = true,
+    ),
+    NavPill(
+        radius = 28.dp,
+        rimAlpha = 0.09f,
+        sheenTop = 0.06f,
+        sheenBottom = 0.025f,
+        highlightAlpha = 0.12f,
+        lipAlpha = 0.45f,
+        shadowAlpha = 0.62f,
+        blurRadius = 28.dp,
         hasShadow = true,
     ),
     Field(
@@ -329,49 +356,75 @@ fun BdGlassSurface(
     Box(
         modifier =
             modifier
-                .drawBehind {
-                    if (variant.hasShadow) {
-                        drawSoftShadow(variant)
+                .drawWithCache {
+                    val radius = variant.radius.toPx()
+                    val lipTop = 2.dp.toPx()
+                    val lipColor = Color.Black.copy(alpha = variant.lipAlpha)
+                    val shadowBrush =
+                        if (variant.hasShadow) {
+                            val inset = 14.dp.toPx()
+                            Brush.verticalGradient(
+                                0.00f to Color.Black.copy(alpha = variant.shadowAlpha),
+                                0.25f to Color.Black.copy(alpha = variant.shadowAlpha * 0.50f),
+                                0.60f to Color.Black.copy(alpha = variant.shadowAlpha * 0.14f),
+                                1.00f to Color.Transparent,
+                            ) to inset
+                        } else {
+                            null
+                        }
+                    onDrawBehind {
+                        shadowBrush?.let { (brush, inset) ->
+                            drawRoundRect(
+                                brush = brush,
+                                topLeft = Offset(inset, size.height - 2.dp.toPx()),
+                                size = Size(size.width - inset * 2f, 30.dp.toPx()),
+                                cornerRadius = CornerRadius(12.dp.toPx()),
+                            )
+                        }
+                        drawRoundRect(
+                            color = lipColor,
+                            topLeft = Offset(0f, lipTop),
+                            size = size,
+                            cornerRadius = CornerRadius(radius),
+                        )
                     }
-                    drawRoundRect(
-                        color = Color.Black.copy(alpha = variant.lipAlpha),
-                        topLeft = Offset(0f, 2.dp.toPx()),
-                        size = size,
-                        cornerRadius = CornerRadius(variant.radius.toPx()),
-                    )
                 }
                 .clip(shape)
-                .background(colors.scrim)
-                .then(
-                    if (variant.sheenTop > 0f) {
-                        Modifier.background(
+                .drawWithCache {
+                    val radius = variant.radius.toPx()
+                    val scrim = colors.scrim
+                    val sheen =
+                        if (variant.sheenTop > 0f) {
                             Brush.verticalGradient(
                                 0f to Color.White.copy(alpha = variant.sheenTop),
                                 1f to Color.White.copy(alpha = variant.sheenBottom),
-                            ),
+                            )
+                        } else {
+                            null
+                        }
+                    val rim = Color.White.copy(alpha = variant.rimAlpha)
+                    val highlight =
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = variant.highlightAlpha), Color.Transparent),
+                            endY = 2.dp.toPx(),
                         )
-                    } else {
-                        Modifier
-                    },
-                )
-                .drawBehind {
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = variant.rimAlpha),
-                        topLeft = Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
-                        size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()),
-                        cornerRadius = CornerRadius(variant.radius.toPx() - 0.5.dp.toPx()),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                    drawRoundRect(
-                        brush =
-                            Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = variant.highlightAlpha), Color.Transparent),
-                                endY = 2.dp.toPx(),
-                            ),
-                        topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
-                        size = Size(size.width - 2.dp.toPx(), 2.dp.toPx()),
-                        cornerRadius = CornerRadius(variant.radius.toPx() - 1.dp.toPx()),
-                    )
+                    onDrawBehind {
+                        drawRoundRect(color = scrim)
+                        sheen?.let { drawRoundRect(brush = it) }
+                        drawRoundRect(
+                            color = rim,
+                            topLeft = Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
+                            size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()),
+                            cornerRadius = CornerRadius(radius - 0.5.dp.toPx()),
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            brush = highlight,
+                            topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                            size = Size(size.width - 2.dp.toPx(), 2.dp.toPx()),
+                            cornerRadius = CornerRadius(radius - 1.dp.toPx()),
+                        )
+                    }
                 },
         content = content,
     )
@@ -402,22 +455,6 @@ fun BdGlassNav(
     content: @Composable BoxScope.() -> Unit,
 ) {
     BdGlassSurface(modifier, BdGlassVariant.Nav, content = content)
-}
-
-private fun DrawScope.drawSoftShadow(variant: BdGlassVariant) {
-    val inset = 14.dp.toPx()
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                0.00f to Color.Black.copy(alpha = variant.shadowAlpha),
-                0.25f to Color.Black.copy(alpha = variant.shadowAlpha * 0.50f),
-                0.60f to Color.Black.copy(alpha = variant.shadowAlpha * 0.14f),
-                1.00f to Color.Transparent,
-            ),
-        topLeft = Offset(inset, size.height - 2.dp.toPx()),
-        size = Size(size.width - inset * 2f, 30.dp.toPx()),
-        cornerRadius = CornerRadius(12.dp.toPx()),
-    )
 }
 
 /** A 1 dp rule at the structural hairline alpha. */

@@ -1,17 +1,32 @@
 package com.birthdayreminder.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -22,8 +37,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.birthdayreminder.ui.components.birfdae.BdMotion
 import com.birthdayreminder.ui.components.birfdae.BdNavBar
 import com.birthdayreminder.ui.components.birfdae.BdTab
+import com.birthdayreminder.ui.motion.BdTabRoutes
+import com.birthdayreminder.ui.motion.BdTransitionKind
+import com.birthdayreminder.ui.motion.transitionKind
 import com.birthdayreminder.ui.navigation.BirthdayNavigation
 import com.birthdayreminder.ui.screens.AddEditBirthdayScreen
 import com.birthdayreminder.ui.screens.AppearanceScreen
@@ -62,14 +81,7 @@ fun BirthdayApp(
         }
     }
 
-    val showNav =
-        route in
-            setOf(
-                BirthdayNavigation.HOME,
-                BirthdayNavigation.BIRTHDAY_LIST,
-                BirthdayNavigation.CALENDAR,
-                BirthdayNavigation.NOTIFICATION_SETTINGS,
-            )
+    val showNav = route in BdTabRoutes
     val selectedTab =
         when (route) {
             BirthdayNavigation.CALENDAR -> BdTab.Calendar
@@ -77,15 +89,87 @@ fun BirthdayApp(
             else -> BdTab.Birthdays
         }
 
+    // Calendar is the most expensive first composition in the app. Keep the
+    // real screen mounted behind the other destinations and reveal it with an
+    // alpha/offset animation. Its 42-cell grid therefore composes once at
+    // launch instead of on every tab visit.
+    val calendarVisible = route == BirthdayNavigation.CALENDAR
+    // Start fully opaque behind Home: the hidden pass warms the calendar's
+    // glyphs and render layer before the user ever selects the tab.
+    val calendarAlpha = remember { Animatable(1f) }
+    LaunchedEffect(calendarVisible) {
+        calendarAlpha.animateTo(
+            targetValue = if (calendarVisible) 1f else 0f,
+            animationSpec = tween(BdMotion.navTabIn, easing = BdMotion.easeOut),
+        )
+    }
+
     Box(Modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val alpha = calendarAlpha.value
+                        this.alpha = alpha
+                        translationY = (1f - alpha) * 8.dp.toPx()
+                    }
+                    .pointerInput(calendarVisible) {
+                        if (!calendarVisible) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    }
+                    .then(
+                        if (calendarVisible) {
+                            Modifier
+                        } else {
+                            Modifier.clearAndSetSemantics { }
+                        },
+                    ),
+        ) {
+            CalendarScreen(
+                onBirthdayClick = { birthday ->
+                    navController.navigate(BirthdayNavigation.person(birthday.id))
+                },
+                onOpenAllBirthdays = {
+                    navController.navigate(BirthdayNavigation.BIRTHDAY_LIST)
+                },
+            )
+        }
+
         NavHost(
             navController = navController,
             startDestination = BirthdayNavigation.HOME,
             modifier = Modifier.fillMaxSize(),
-            enterTransition = { fadeIn(tween(180)) },
-            exitTransition = { fadeOut(tween(180)) },
-            popEnterTransition = { fadeIn(tween(180)) },
-            popExitTransition = { fadeOut(tween(180)) },
+            enterTransition = {
+                when (transitionKind(initialState.destination.route, targetState.destination.route)) {
+                    BdTransitionKind.Tab -> tabEnter()
+                    BdTransitionKind.Detail -> detailEnter()
+                }
+            },
+            exitTransition = {
+                when (transitionKind(initialState.destination.route, targetState.destination.route)) {
+                    BdTransitionKind.Tab -> tabExit()
+                    BdTransitionKind.Detail -> detailExit()
+                }
+            },
+            popEnterTransition = {
+                when (transitionKind(initialState.destination.route, targetState.destination.route)) {
+                    BdTransitionKind.Tab -> tabEnter()
+                    BdTransitionKind.Detail -> detailPopEnter()
+                }
+            },
+            popExitTransition = {
+                when (transitionKind(initialState.destination.route, targetState.destination.route)) {
+                    BdTransitionKind.Tab -> tabExit()
+                    BdTransitionKind.Detail -> detailPopExit()
+                }
+            },
         ) {
             composable(BirthdayNavigation.HOME) {
                 HomeScreen(
@@ -129,15 +213,10 @@ fun BirthdayApp(
                 )
             }
 
+            // The visible Calendar is the persistent layer below; this route
+            // owns the back-stack entry, tab selection and transition timing.
             composable(BirthdayNavigation.CALENDAR) {
-                CalendarScreen(
-                    onBirthdayClick = { birthday ->
-                        navController.navigate(BirthdayNavigation.person(birthday.id))
-                    },
-                    onOpenAllBirthdays = {
-                        navController.navigate(BirthdayNavigation.BIRTHDAY_LIST)
-                    },
-                )
+                Box(Modifier.fillMaxSize())
             }
 
             composable(BirthdayNavigation.SEARCH) {
@@ -180,17 +259,7 @@ fun BirthdayApp(
                 )
             }
 
-            composable(
-                route = BirthdayNavigation.APPEARANCE,
-                enterTransition = {
-                    slideInHorizontally(animationSpec = tween(300)) { it } + fadeIn(tween(300))
-                },
-                exitTransition = { fadeOut(tween(300)) },
-                popEnterTransition = { fadeIn(tween(300)) },
-                popExitTransition = {
-                    slideOutHorizontally(animationSpec = tween(300)) { it } + fadeOut(tween(300))
-                },
-            ) {
+            composable(BirthdayNavigation.APPEARANCE) {
                 AppearanceScreen(onNavigateBack = { navController.popBackStack() })
             }
 
@@ -208,7 +277,23 @@ fun BirthdayApp(
             }
         }
 
-        if (showNav) {
+        AnimatedVisibility(
+            visible = showNav,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(2f),
+            enter =
+                slideInVertically(
+                    animationSpec = tween(BdMotion.navTabIn, easing = BdMotion.easeOut),
+                    initialOffsetY = { it / 3 },
+                ) + fadeIn(tween(BdMotion.navTabOut, easing = BdMotion.easeOut)),
+            exit =
+                slideOutVertically(
+                    animationSpec = tween(BdMotion.navTabOut, easing = BdMotion.easeOut),
+                    targetOffsetY = { it / 3 },
+                ) + fadeOut(tween(BdMotion.navTabOut, easing = BdMotion.easeOut)),
+        ) {
             BdNavBar(
                 selected = selectedTab,
                 onSelect = { tab ->
@@ -224,8 +309,51 @@ fun BirthdayApp(
                         restoreState = true
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 }
+
+/** A tab change lifts in from just below full size instead of sliding sideways. */
+private fun tabEnter(): EnterTransition =
+    fadeIn(tween(BdMotion.navTabIn, easing = BdMotion.easeOut)) +
+        slideInVertically(
+            animationSpec = tween(BdMotion.navTabIn, easing = BdMotion.easeOut),
+            initialOffsetY = { it / 40 },
+        )
+
+/** The outgoing tab recedes a hair while its sibling lifts in. */
+private fun tabExit(): ExitTransition =
+    fadeOut(tween(BdMotion.navTabOut, easing = BdMotion.easeOut)) +
+        slideOutVertically(
+            animationSpec = tween(BdMotion.navTabOut, easing = BdMotion.easeOut),
+            targetOffsetY = { -it / 50 },
+        )
+
+/** A pushed page enters with a short shared-axis slide, not a full-screen swipe. */
+private fun detailEnter(): EnterTransition =
+    fadeIn(tween(BdMotion.navDetailIn, easing = BdMotion.easeOut)) +
+        slideInHorizontally(tween(BdMotion.navDetailIn, easing = BdMotion.easeOut)) { it / 8 } +
+        scaleIn(
+            initialScale = 0.985f,
+            animationSpec = tween(BdMotion.navDetailIn, easing = BdMotion.easeOut),
+        )
+
+/** The page underneath stays almost still while a detail covers it. */
+private fun detailExit(): ExitTransition =
+    fadeOut(tween(BdMotion.navDetailOut, easing = BdMotion.easeOut)) +
+        slideOutHorizontally(tween(BdMotion.navDetailOut, easing = BdMotion.easeOut)) { -it / 18 } +
+        scaleOut(
+            targetScale = 1.012f,
+            animationSpec = tween(BdMotion.navDetailOut, easing = BdMotion.easeOut),
+        )
+
+/** A pop enters from the side the detail covered. */
+private fun detailPopEnter(): EnterTransition =
+    fadeIn(tween(BdMotion.navDetailIn, easing = BdMotion.easeOut)) +
+        slideInHorizontally(tween(BdMotion.navDetailIn, easing = BdMotion.easeOut)) { -it / 10 }
+
+/** A popped detail follows the finger back to the right. */
+private fun detailPopExit(): ExitTransition =
+    fadeOut(tween(BdMotion.navDetailOut, easing = BdMotion.easeOut)) +
+        slideOutHorizontally(tween(BdMotion.navDetailOut, easing = BdMotion.easeOut)) { it / 12 }

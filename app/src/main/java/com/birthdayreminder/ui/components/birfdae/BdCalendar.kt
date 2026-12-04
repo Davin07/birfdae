@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -30,10 +31,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.birthdayreminder.ui.theme.BdType
@@ -44,6 +46,7 @@ import java.time.Month
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.min
 
 /** The four visual states of one calendar day cell. */
 enum class BdCalendarDayState {
@@ -76,6 +79,7 @@ fun BdCalendarDay(
 ) {
     val colors = LocalBdColors.current
     val source = remember { MutableInteractionSource() }
+    val dayClick = onClick
     val selected = state == BdCalendarDayState.Selected
     val outside = state == BdCalendarDayState.OutsideMonth
     val today = state == BdCalendarDayState.Today
@@ -93,35 +97,12 @@ fun BdCalendarDay(
             modifier
                 .minimumInteractiveComponentSize()
                 .clip(shape)
-                .semantics {
-                    this.contentDescription = contentDescription
-                    this.selected = selected
-                    role = Role.Button
-                }
-                .clickable(
-                    interactionSource = source,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(BdSizes.calendarCell)
-                    .drawBehind {
-                        if (selected) {
-                            drawRoundRect(
-                                color = colors.chipLo,
-                                topLeft = Offset(0f, 2.dp.toPx()),
-                                size = size,
-                                cornerRadius = CornerRadius(BdRadii.tile.toPx()),
-                            )
-                        }
-                    }
-                    .clip(shape)
-                    .background(
+                .drawWithCache {
+                    val tile = min(BdSizes.calendarCell.toPx(), size.minDimension)
+                    val left = (size.width - tile) / 2f
+                    val top = (size.height - tile) / 2f
+                    val radius = CornerRadius(BdRadii.tile.toPx())
+                    val selectedFill =
                         if (selected) {
                             Brush.verticalGradient(
                                 0f to colors.chipHi,
@@ -129,36 +110,71 @@ fun BdCalendarDay(
                                 1f to colors.chip,
                             )
                         } else {
-                            Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                        },
-                    )
-                    .drawBehind {
+                            null
+                        }
+                    val lip = colors.chipLo
+                    val ring = colors.accent.copy(alpha = 0.55f)
+                    val dot = if (selected) colors.chipInk else colors.accent
+                    onDrawBehind {
+                        if (selected) {
+                            drawRoundRect(
+                                color = lip,
+                                topLeft = Offset(left, top + 2.dp.toPx()),
+                                size = Size(tile, tile),
+                                cornerRadius = radius,
+                            )
+                            selectedFill?.let {
+                                drawRoundRect(
+                                    brush = it,
+                                    topLeft = Offset(left, top),
+                                    size = Size(tile, tile),
+                                    cornerRadius = radius,
+                                )
+                            }
+                        }
                         if (today) {
                             drawRoundRect(
-                                color = colors.accent.copy(alpha = 0.55f),
-                                topLeft = Offset(0.75.dp.toPx(), 0.75.dp.toPx()),
-                                size = Size(size.width - 1.5.dp.toPx(), size.height - 1.5.dp.toPx()),
-                                cornerRadius = CornerRadius(BdRadii.tile.toPx()),
+                                color = ring,
+                                topLeft = Offset(left + 0.75.dp.toPx(), top + 0.75.dp.toPx()),
+                                size = Size(tile - 1.5.dp.toPx(), tile - 1.5.dp.toPx()),
+                                cornerRadius = radius,
                                 style = Stroke(width = 1.5.dp.toPx()),
                             )
                         }
                         if (hasBirthday) {
                             drawCircle(
-                                color = if (selected) colors.chipInk else colors.accent,
+                                color = dot,
                                 radius = 2.dp.toPx(),
-                                center = Offset(size.width / 2f, size.height - 5.dp.toPx()),
+                                center = Offset(size.width / 2f, top + tile - 5.dp.toPx()),
                             )
                         }
-                    },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = day.toString(),
-                style = BdType.calendarDay,
-                color = if (enabled) label else label.copy(alpha = 0.38f),
-                textAlign = TextAlign.Center,
-            )
-        }
+                    }
+                }
+                .clickable(
+                    interactionSource = source,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = dayClick,
+                )
+                .clearAndSetSemantics {
+                    this.contentDescription = contentDescription
+                    this.selected = selected
+                    role = Role.Button
+                    if (enabled) {
+                        onClick {
+                            dayClick()
+                            true
+                        }
+                    }
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = day.toString(),
+            style = BdType.calendarDay,
+            color = if (enabled) label else label.copy(alpha = 0.38f),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -220,7 +236,7 @@ fun BdCalendarGrid(
     ) {
         repeat(6) { week ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(BdSizes.touchTarget),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 repeat(7) { column ->
@@ -248,7 +264,7 @@ fun BdCalendarGrid(
                             if (hasBirthday) append(", birthday")
                         }
                     BdCalendarDay(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         day = date.dayOfMonth,
                         state = state,
                         contentDescription = description,
@@ -284,6 +300,7 @@ private fun enabledDate(
  * @param modifier applied to the card
  * @param showHeader true draws the month/year and arrows inside the card
  * @param selectableDates future dates are disabled in the add wizard
+ * @param onJumpToMonth opens a month/year jump dialog from the title
  */
 @Composable
 fun BdCalendarCard(
@@ -297,8 +314,8 @@ fun BdCalendarCard(
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
     selectableDates: (LocalDate) -> Boolean = { true },
+    onJumpToMonth: (() -> Unit)? = null,
 ) {
-    val colors = LocalBdColors.current
     BdGlassCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             if (showHeader) {
@@ -306,18 +323,12 @@ fun BdCalendarCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = month.month.getDisplayName(TextStyle.FULL, Locale.US),
-                        style = BdType.calendarMonth,
-                        color = colors.ink,
+                    BdMonthYearTitle(
+                        month = month.month,
+                        year = month.year,
+                        onJump = onJumpToMonth,
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = month.year.toString(),
-                        style = BdType.calendarYear,
-                        color = colors.muted,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Spacer(Modifier.weight(1f))
                     BdIconButton(
                         onClick = onPreviousMonth,
                         icon = BdIcon.ChevronLeft,

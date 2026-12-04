@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestHighestRefreshRate()
         enableEdgeToEdge()
         consumeNotificationIntent(intent)
 
@@ -70,6 +71,38 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeNotificationIntent(intent)
+    }
+
+    /**
+     * Asks the window for the panel's fastest supported mode.
+     *
+     * Android otherwise leaves many 90/120/144 Hz phones on a 60 Hz mode for
+     * ordinary apps. Selecting the highest mode keeps Compose's frame clock on
+     * the panel's native cadence; a 60 Hz device simply keeps its only mode.
+     */
+    private fun requestHighestRefreshRate() {
+        val display =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+        val fastest =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                display?.supportedModes?.maxByOrNull { it.refreshRate }
+            } else {
+                null
+            }
+        window.attributes =
+            window.attributes.apply {
+                if (fastest != null) {
+                    preferredDisplayModeId = fastest.modeId
+                    preferredRefreshRate = fastest.refreshRate
+                } else {
+                    display?.let { preferredRefreshRate = it.refreshRate }
+                }
+            }
     }
 
     /**

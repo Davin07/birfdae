@@ -86,7 +86,9 @@ fun BdReminderTimeline(
     val focused by source.collectIsFocusedAsState()
     val displayDays = dragDays ?: leadDays
     val displayLeadDate = today.plusDays(displayDays.toLong())
-    val displayLeadLabel = reminderLeadLabel(displayDays, compact)
+    val displayDaysBeforeBirthday =
+        ChronoUnit.DAYS.between(displayLeadDate, birthday).toInt().coerceIn(0, totalDays)
+    val displayLeadLabel = reminderLeadLabel(displayDaysBeforeBirthday, compact)
     val birthdayIsToday = !birthday.isAfter(today)
     val twoNodeTrack = !birthdayIsToday && !leadDate.isAfter(today)
     val oneNodeTrack = birthdayIsToday
@@ -155,12 +157,12 @@ fun BdReminderTimeline(
                     if (onLeadAdjust != null && !oneNodeTrack && !twoNodeTrack) {
                         progressBarRangeInfo =
                             ProgressBarRangeInfo(
-                                current = displayDays.toFloat(),
+                                current = displayDaysBeforeBirthday.toFloat(),
                                 range = 0f..totalDays.toFloat(),
                             )
-                        stateDescription = "$displayDays days before"
+                        stateDescription = "$displayDaysBeforeBirthday days before"
                         setProgress { value ->
-                            onLeadAdjust((value * totalDays).roundToInt().coerceIn(0, totalDays))
+                            onLeadAdjust(value.roundToInt().coerceIn(0, totalDays))
                             true
                         }
                     }
