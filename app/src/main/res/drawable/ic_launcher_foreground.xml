@@ -1,54 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Generated: a flat cake with one flame, in the concept's card ink.
+
+  The flame's base is planted on the cake's top surface rather than hovering
+  above it, because a wick thinner than a pixel disappears at launcher size
+  and the mark reads as a drop floating over a block.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-  <group android:scaleX="0.8"
-      android:scaleY="0.8"
-      android:translateX="54"
-      android:translateY="54">
-    <!-- Birthday cake icon -->
-    <!-- Cake base -->
+
+    <!-- Flame, sitting on the cake. Teardrop: round at the base, pointed at the top. -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M-20,-10 L20,-10 L18,15 L-18,15 Z"/>
-    <!-- Cake layers -->
+        android:fillColor="#FF4A1F00"
+        android:pathData="M54,24 C58.8,31 61.5,35.5 61.5,40 C61.5,44.7 58.2,48.5 54,48.5 C49.8,48.5 46.5,44.7 46.5,40 C46.5,35.5 49.2,31 54,24 Z" />
+
+    <!-- Plate. -->
     <path
-        android:fillColor="#FFF9C4"
-        android:pathData="M-18,-10 L18,-10 L16,-2 L-16,-2 Z"/>
+        android:fillColor="#FF4A1F00"
+        android:pathData="M26,86 L82,86 C83.1,86 84,86.9 84,88 C84,89.1 83.1,90 82,90 L26,90 C24.9,90 24,89.1 24,88 C24,86.9 24.9,86 26,86 Z" />
+
+    <!-- Lower tier. -->
     <path
-        android:fillColor="#FFECB3"
-        android:pathData="M-16,-2 L16,-2 L14,6 L-14,6 Z"/>
-    <!-- Candles -->
+        android:fillColor="#FF4A1F00"
+        android:pathData="M33,58 L75,58 C77.2,58 79,59.8 79,62 L79,83 C79,85.2 77.2,87 75,87 L33,87 C30.8,87 29,85.2 29,83 L29,62 C29,59.8 30.8,58 33,58 Z" />
+
+    <!-- Upper tier, narrower, sitting proud of the lower one. -->
     <path
-        android:fillColor="#FFD54F"
-        android:pathData="M-11,-18 L-9,-18 L-9,-10 L-11,-10 Z"/>
+        android:fillColor="#FF4A1F00"
+        android:pathData="M38.5,58 L38.5,50 C38.5,48.3 39.8,47 41.5,47 L66.5,47 C68.2,47 69.5,48.3 69.5,50 L69.5,58 Z" />
+
+    <!--
+      Frosting: an opaque light band, not a translucent white. Alpha over a
+      dark cake composites to mud; this is a real colour instead.
+    -->
     <path
-        android:fillColor="#FFD54F"
-        android:pathData="M-1,-18 L1,-18 L1,-10 L-1,-10 Z"/>
-    <path
-        android:fillColor="#FFD54F"
-        android:pathData="M9,-18 L11,-18 L11,-10 L9,-10 Z"/>
-    <!-- Flames -->
-    <path
-        android:fillColor="#FF5722"
-        android:pathData="M-10,-23 C-8.5,-23 -8.5,-17 -10,-17 C-11.5,-17 -11.5,-23 -10,-23 Z"/>
-    <path
-        android:fillColor="#FF5722"
-        android:pathData="M0,-23 C1.5,-23 1.5,-17 0,-17 C-1.5,-17 -1.5,-23 0,-23 Z"/>
-    <path
-        android:fillColor="#FF5722"
-        android:pathData="M10,-23 C11.5,-23 11.5,-17 10,-17 C8.5,-17 8.5,-23 10,-23 Z"/>
-    <!-- Decorative dots -->
-    <path
-        android:fillColor="#E91E63"
-        android:pathData="M-8,-1.5 C-6.62,-1.5 -6.5,-0.62 -6.5,0 C-6.5,0.62 -6.62,1.5 -8,1.5 C-9.38,1.5 -9.5,0.62 -9.5,0 C-9.5,-0.62 -9.38,-1.5 -8,-1.5 Z"/>
-    <path
-        android:fillColor="#2196F3"
-        android:pathData="M0,0.5 C1.38,0.5 1.5,1.38 1.5,2 C1.5,2.62 1.38,3.5 0,3.5 C-1.38,3.5 -1.5,2.62 -1.5,2 C-1.5,1.38 -1.38,0.5 0,0.5 Z"/>
-    <path
-        android:fillColor="#4CAF50"
-        android:pathData="M8,-1.5 C9.38,-1.5 9.5,-0.62 9.5,0 C9.5,0.62 9.38,1.5 8,1.5 C6.62,1.5 6.5,0.62 6.5,0 C6.5,-0.62 6.62,-1.5 8,-1.5 Z"/>
-  </group>
+        android:fillColor="#FFFFD696"
+        android:pathData="M29,63 C33,60.5 37,65.5 41,63 C45,60.5 49,65.5 53,63 C57,60.5 61,65.5 65,63 C69,60.5 73,65 79,62.5 L79,69 C73,71 69,66.5 65,69 C61,71.5 57,66.5 53,69 C49,71.5 45,66.5 41,69 C37,71.5 33,66.5 29,69 Z" />
+
+    <!-- Three sprinkles, the only detail that survives at launcher size. -->
+    <path android:fillColor="#FF4A1F00" android:pathData="M44,74 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" />
+    <path android:fillColor="#FF4A1F00" android:pathData="M54,76 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" />
+    <path android:fillColor="#FF4A1F00" android:pathData="M64,74 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" />
 </vector>

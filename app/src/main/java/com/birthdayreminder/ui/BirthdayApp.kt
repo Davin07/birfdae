@@ -247,9 +247,6 @@ fun BirthdayApp(
                     onNavigateToPerPerson = {
                         navController.navigate(BirthdayNavigation.PER_PERSON_REMINDERS)
                     },
-                    onNavigateToLeadTime = {
-                        navController.navigate(BirthdayNavigation.PER_PERSON_REMINDERS)
-                    },
                     onNavigateToBackup = {
                         navController.navigate(BirthdayNavigation.BACKUP)
                     },

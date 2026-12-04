@@ -54,7 +54,6 @@ class SettingsScreenTest {
                 NotificationSettingsScreen(
                     onNavigateBack = {},
                     onNavigateToPerPerson = {},
-                    onNavigateToLeadTime = {},
                     onNavigateToBackup = {},
                     onNavigateToAppearance = {},
                 )
@@ -78,7 +77,6 @@ class SettingsScreenTest {
                 NotificationSettingsScreen(
                     onNavigateBack = {},
                     onNavigateToPerPerson = {},
-                    onNavigateToLeadTime = {},
                     onNavigateToBackup = {},
                     onNavigateToAppearance = { opened = true },
                 )
@@ -98,7 +96,6 @@ class SettingsScreenTest {
                 NotificationSettingsScreen(
                     onNavigateBack = {},
                     onNavigateToPerPerson = {},
-                    onNavigateToLeadTime = {},
                     onNavigateToBackup = {},
                     onNavigateToAppearance = {},
                 )
@@ -118,7 +115,6 @@ class SettingsScreenTest {
                 NotificationSettingsScreen(
                     onNavigateBack = {},
                     onNavigateToPerPerson = {},
-                    onNavigateToLeadTime = {},
                     onNavigateToBackup = {},
                     onNavigateToAppearance = {},
                 )

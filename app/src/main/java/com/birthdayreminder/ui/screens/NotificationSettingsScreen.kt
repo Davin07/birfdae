@@ -56,8 +56,6 @@ import java.util.Locale
  *
  * @param onNavigateBack unused; Settings is a tab
  * @param onNavigateToPerPerson opens the per-person overrides
- * @param onNavigateToLeadTime opens the same overrides; there is no global
- *   lead default in the data model
  * @param onNavigateToBackup opens backup & restore
  * @param onNavigateToAppearance opens the accent picker
  * @param viewModel screen ViewModel
@@ -67,7 +65,6 @@ import java.util.Locale
 fun NotificationSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPerPerson: () -> Unit,
-    onNavigateToLeadTime: () -> Unit,
     onNavigateToBackup: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     viewModel: NotificationSettingsViewModel = hiltViewModel(),
@@ -125,13 +122,6 @@ fun NotificationSettingsScreen(
                                 onDismiss = { showTimePicker = false },
                             )
                         }
-                        BdSettingsRow(
-                            title = "Lead time",
-                            subtitle = "On the day, or 1 to 14 days before",
-                            icon = BdIcon.Calendar,
-                            onClick = onNavigateToLeadTime,
-                            trailing = { TrailingValue("Per person") },
-                        )
                     }
                     Column(modifier = Modifier.padding(vertical = 10.dp)) {
                         GroupDivider()
@@ -139,7 +129,7 @@ fun NotificationSettingsScreen(
                     BdSettingsGroup(title = "Your data") {
                         BdSettingsRow(
                             title = "Per-person reminders",
-                            subtitle = "Time and lead time, per person",
+                            subtitle = "Lead time and time, for each person",
                             icon = BdIcon.Person,
                             onClick = onNavigateToPerPerson,
                             trailing = {

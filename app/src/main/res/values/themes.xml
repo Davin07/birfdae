@@ -13,4 +13,11 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:forceDarkAllowed">false</item>
     </style>
+
+    <!-- Dark launch splash; the icon is the launcher mark. -->
+    <style name="Theme.BirthdayReminderApp.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/bd_ground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.BirthdayReminderApp</item>
+    </style>
 </resources>
