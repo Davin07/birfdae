@@ -110,7 +110,7 @@ class CardMessageTest {
         // usually the point of the line.
         //
         // The card's inner width is 300dp less 32dp padding each side, at
-        // roughly 16sp Fraunces that is about 42 characters per line.
+        // roughly 16sp Space Grotesk that is about 42 characters per line.
         val maxChars = 4 * 42
 
         CardTone.entries.forEach { tone ->

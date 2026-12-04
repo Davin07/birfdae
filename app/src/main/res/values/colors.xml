@@ -2,7 +2,6 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-
-    <!-- The concept's light card background, #FFECCD's page colour. -->
-    <color name="saffron_light_background">#FFFFF8F3</color>
+    <!-- Aqua ground; the window background before Compose draws. -->
+    <color name="bd_ground">#FF0E1216</color>
 </resources>

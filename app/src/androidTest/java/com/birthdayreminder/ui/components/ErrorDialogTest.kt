@@ -1,6 +1,5 @@
 package com.birthdayreminder.ui.components
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.birthdayreminder.domain.error.ErrorResult
+import com.birthdayreminder.ui.theme.BdTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +23,7 @@ class ErrorDialogTest {
         val errorResult = ErrorResult("Test error message", isRecoverable = true)
 
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     ErrorDialog(
                         error = errorResult,
@@ -43,7 +43,7 @@ class ErrorDialogTest {
         val errorResult = ErrorResult("Test error", isRecoverable = true)
 
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     ErrorDialog(
                         error = errorResult,
@@ -63,7 +63,7 @@ class ErrorDialogTest {
         val errorResult = ErrorResult("Test error", isRecoverable = false)
 
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     ErrorDialog(
                         error = errorResult,
@@ -83,7 +83,7 @@ class ErrorDialogTest {
         val errorResult = ErrorResult("Test error", isRecoverable = true)
 
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     ErrorDialog(
                         error = errorResult,
@@ -104,7 +104,7 @@ class ErrorDialogTest {
         val errorResult = ErrorResult("Test error", isRecoverable = true)
 
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     ErrorDialog(
                         error = errorResult,
@@ -125,7 +125,7 @@ class ErrorDialogTest {
         val errorResult = ErrorResult("Test error", isRecoverable = false)
 
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     ErrorDialog(
                         error = errorResult,
@@ -143,7 +143,7 @@ class ErrorDialogTest {
     @Test
     fun simpleErrorDialog_displaysTitle_andMessage() {
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     SimpleErrorDialog(
                         message = "Simple error message",
@@ -160,7 +160,7 @@ class ErrorDialogTest {
     @Test
     fun simpleErrorDialog_displaysOkButton() {
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     SimpleErrorDialog(
                         message = "Simple error message",
@@ -178,7 +178,7 @@ class ErrorDialogTest {
         var dismissClicked = false
 
         composeTestRule.setContent {
-            MaterialTheme {
+            BdTheme {
                 Surface {
                     SimpleErrorDialog(
                         message = "Simple error message",

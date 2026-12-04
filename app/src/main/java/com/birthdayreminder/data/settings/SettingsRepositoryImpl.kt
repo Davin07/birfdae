@@ -2,6 +2,7 @@ package com.birthdayreminder.data.settings
 
 import android.content.Context
 import androidx.core.content.edit
+import com.birthdayreminder.ui.theme.BdAccent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,16 @@ class SettingsRepositoryImpl
         @ApplicationContext private val context: Context,
     ) : SettingsRepository {
         private val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+
+        private val _accent = MutableStateFlow(BdAccent.fromStorage(prefs.getString(KEY_ACCENT, null)))
+        override val accent: Flow<BdAccent> = _accent.asStateFlow()
+
+        override suspend fun setAccent(accent: BdAccent) {
+            prefs.edit {
+                putString(KEY_ACCENT, accent.name)
+            }
+            _accent.value = accent
+        }
 
         private val _defaultNotificationTime =
             MutableStateFlow(
@@ -35,6 +46,7 @@ class SettingsRepositoryImpl
         }
 
         companion object {
+            private const val KEY_ACCENT = "accent"
             private const val KEY_NOTIF_HOUR = "default_notif_hour"
             private const val KEY_NOTIF_MINUTE = "default_notif_minute"
         }

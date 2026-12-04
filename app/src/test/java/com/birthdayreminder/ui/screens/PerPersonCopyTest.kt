@@ -56,7 +56,7 @@ class PerPersonCopyTest {
     @Test
     fun `the lead-time chips include On the day, which the wizard omits`() {
         assertEquals(
-            listOf("On the day", "1 day", "3 days", "1 week"),
+            listOf("On the day", "1 day", "3 days", "7 days", "14 days"),
             LeadTimeChipLabel.options.map { it.label },
         )
     }

@@ -179,7 +179,7 @@ data class PerPersonReminderRow(
 )
 
 /** The lead-time choices the app offers, in the order they are shown. */
-val LEAD_TIME_CHOICES = listOf(0, 1, 3, 7)
+val LEAD_TIME_CHOICES = listOf(0, 1, 3, 7, 14)
 
 /**
  * Describes a lead time the way the row does.
@@ -190,6 +190,6 @@ fun leadTimeLabel(days: Int): String =
     when (days) {
         0 -> "On the day"
         1 -> "1 day before"
-        7 -> "1 week before"
+        7 -> "7 days before"
         else -> "$days days before"
     }

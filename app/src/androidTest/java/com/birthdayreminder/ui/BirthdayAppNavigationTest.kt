@@ -1,15 +1,19 @@
 package com.birthdayreminder.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.birthdayreminder.HiltTestActivity
-import com.birthdayreminder.ui.theme.BirthdayReminderAppTheme
+import com.birthdayreminder.ui.theme.BdTheme
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Before
@@ -18,15 +22,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Exercises the real navigation graph.
+ * Exercises the real navigation graph and the three-tab shell.
  *
- * Needs Hilt, because every screen resolves its own @HiltViewModel. The
- * previous version used `createComposeRule`, which hosts a bare
- * ComponentActivity with no Hilt component, so it could not have passed once
- * the screens took injected ViewModels.
- *
- * The assertions are also updated to the Saffron copy: the old ones looked for
- * "Birthdays", "List" and "Add Birthday", none of which exist any more.
+ * The bar shows its labels visually and exposes each tab by its accessible
+ * description, so the assertions address each tab by description.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -44,77 +43,79 @@ class BirthdayAppNavigationTest {
 
     private fun launch() {
         composeTestRule.setContent {
-            BirthdayReminderAppTheme {
+            BdTheme {
                 BirthdayApp()
             }
         }
     }
 
     @Test
-    fun displaysUpcomingScreen_initially() {
+    fun startsOnHome_withTheThreeTabShell() {
         launch()
 
-        // "Upcoming" is both the screen heading and the nav label, so assert
-        // on the count rather than resolving a single node.
-        composeTestRule.onAllNodesWithText("Upcoming").assertCountEquals(2)
+        composeTestRule.onNodeWithContentDescription("Add birthday").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Birthdays").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Calendar").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
     @Test
-    fun displaysBottomNavigation() {
+    fun searchIsNotATab() {
         launch()
 
-        composeTestRule.onNodeWithText("Calendar").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Search").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
+        composeTestRule.onAllNodesWithContentDescription("Search").assertCountEquals(0)
+    }
+
+    @Test
+    fun dragAcrossTheBarCommitsCalendarOnRelease() {
+        launch()
+
+        composeTestRule.onNodeWithContentDescription("Birthdays").performTouchInput {
+            swipe(
+                start = center,
+                end = center + Offset(width * 1.05f, 0f),
+                durationMillis = 300,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Calendar").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Previous month").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeDoesNotExposeThePrecomposedCalendar() {
+        launch()
+
+        composeTestRule.onNodeWithContentDescription("Previous month").assertDoesNotExist()
     }
 
     @Test
     fun navigatesToCalendar_whenCalendarTabClicked() {
         launch()
 
-        composeTestRule.onNodeWithText("Calendar").performClick()
+        composeTestRule.onNodeWithContentDescription("Calendar").performClick()
 
-        composeTestRule
-            .onNodeWithContentDescription("Previous month")
-            .assertIsDisplayed()
-        composeTestRule
-            .onNodeWithContentDescription("Next month")
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Calendar").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Previous month").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Next month").assertIsDisplayed()
     }
 
     @Test
-    fun calendarMonthArrows_work() {
+    fun opensTheWizard_whenTheAddButtonIsClicked() {
         launch()
 
-        composeTestRule.onNodeWithText("Calendar").performClick()
-        composeTestRule.onNodeWithContentDescription("Next month").performClick()
+        composeTestRule.onNodeWithContentDescription("Add birthday").performClick()
 
-        composeTestRule
-            .onNodeWithContentDescription("Previous month")
-            .assertIsDisplayed()
-        composeTestRule
-            .onNodeWithContentDescription("Next month")
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add birthday").assertIsDisplayed()
+        composeTestRule.onNodeWithText("STEP 1 OF 3 · IDENTITY").assertIsDisplayed()
     }
 
     @Test
-    fun opensTheWizard_whenTheAddFabIsClicked() {
+    fun hidesTheNav_onTheWizard() {
         launch()
 
-        // The FAB is icon-only, so it is matched by content description.
-        composeTestRule.onNodeWithContentDescription("Add").performClick()
+        composeTestRule.onNodeWithContentDescription("Add birthday").performClick()
 
-        // The redesigned wizard is titled "Add a birthday" and opens on step 1.
-        composeTestRule.onNodeWithText("Add a birthday").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Step 1 of 3").assertIsDisplayed()
-    }
-
-    @Test
-    fun hidesBottomNavigation_onTheWizard() {
-        launch()
-
-        composeTestRule.onNodeWithContentDescription("Add").performClick()
-
-        composeTestRule.onNodeWithText("Settings").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Settings").assertDoesNotExist()
     }
 }

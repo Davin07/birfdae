@@ -1,38 +1,41 @@
 package com.birthdayreminder.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.birthdayreminder.ui.components.birfdae.SaffronBackground
-import com.birthdayreminder.ui.components.birfdae.SaffronCardRow
-import com.birthdayreminder.ui.components.birfdae.SaffronTokens
-import com.birthdayreminder.ui.components.birfdae.SectionHeader
+import com.birthdayreminder.ui.components.birfdae.BdAurora
+import com.birthdayreminder.ui.components.birfdae.BdGlassStack
+import com.birthdayreminder.ui.components.birfdae.BdIcon
+import com.birthdayreminder.ui.components.birfdae.BdIconButton
+import com.birthdayreminder.ui.components.birfdae.BdIconView
+import com.birthdayreminder.ui.components.birfdae.BdScreen
+import com.birthdayreminder.ui.components.birfdae.GroupDivider
+import com.birthdayreminder.ui.theme.BdType
+import com.birthdayreminder.ui.theme.LocalBdColors
 import com.birthdayreminder.ui.viewmodel.PerPersonReminderRow
 import com.birthdayreminder.ui.viewmodel.PerPersonReminderViewModel
 
 /**
  * The list of people whose reminders can be overridden.
  *
- * Each person is one block showing who they are and when they are reminded;
- * tapping a block opens [PerPersonScreen] with the full set of choices. The
- * concept treats a single person as a screen of its own, because eight chips
- * listed beside a name leaves no room to read the name next to the value it
- * controls.
- *
  * @param onNavigateBack returns to Settings
- * @param onOpenPerson opens one person's reminder settings
+ * @param onOpenPerson opens one person's reminder settings on their Person screen
  * @param viewModel screen ViewModel
  */
 @Composable
@@ -43,51 +46,101 @@ fun PerPersonReminderScreen(
 ) {
     val people by viewModel.people.collectAsStateWithLifecycle()
     val errors by viewModel.errors.collectAsStateWithLifecycle()
+    val colors = LocalBdColors.current
 
-    SaffronBackground {
+    BdScreen(aurora = BdAurora.Settings) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SectionHeader(
-                title = "Per-person reminders",
-                onBackClick = onNavigateBack,
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BdIconButton(
+                    onClick = onNavigateBack,
+                    icon = BdIcon.Back,
+                    contentDescription = "Back",
+                )
+                Text(
+                    text = "SETTINGS",
+                    style = BdType.capsLabel,
+                    color = colors.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(48.dp))
+            }
+            Text(
+                text = "Per-person reminders",
+                style = BdType.appearanceTitle,
+                color = colors.ink,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
             )
-
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "One row per person. Tap to change their time or lead time.",
+                style = BdType.body,
+                color = colors.muted,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Spacer(Modifier.height(16.dp))
             if (people.isEmpty()) {
                 Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(SaffronTokens.gutter),
-                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        text = "Nobody to remind yet",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Spacer(Modifier.height(64.dp))
+                    Text("Nobody to remind yet", style = BdType.rowName, color = colors.ink)
+                    Spacer(Modifier.height(7.dp))
                     Text(
                         text = "Add someone and their reminder settings will show up here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = SaffronTokens.space8),
+                        style = BdType.body,
+                        color = colors.muted,
+                        textAlign = TextAlign.Center,
                     )
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding =
-                        PaddingValues(
-                            start = SaffronTokens.gutter,
-                            end = SaffronTokens.gutter,
-                            bottom = SaffronTokens.navBarHeight,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(SaffronTokens.space12),
-                ) {
-                    items(people, key = { it.id }) { person ->
-                        PersonReminderSummary(
-                            person = person,
-                            errorMessage = errors[person.id],
-                            onClick = { onOpenPerson(person.id) },
-                        )
+                BdGlassStack(modifier = Modifier.padding(horizontal = 18.dp)) {
+                    Column {
+                        people.forEachIndexed { index, person ->
+                            if (index > 0) GroupDivider()
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .clickable { onOpenPerson(person.id) }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = person.name,
+                                        style = BdType.settingsRowTitle,
+                                        color = colors.ink,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = PerPersonSummary.of(person),
+                                        style = BdType.settingsRowMeta,
+                                        color = colors.muted,
+                                        maxLines = 1,
+                                    )
+                                    errors[person.id]?.let { message ->
+                                        Text(
+                                            text = message,
+                                            style = BdType.toastMeta,
+                                            color = colors.urgent,
+                                            maxLines = 2,
+                                            modifier = Modifier.padding(top = 2.dp),
+                                        )
+                                    }
+                                }
+                                BdIconView(
+                                    BdIcon.ChevronRight,
+                                    12.dp,
+                                    colors.ink.copy(alpha = 0.55f),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -96,60 +149,9 @@ fun PerPersonReminderScreen(
 }
 
 /**
- * One person in the list, summarising what their reminder currently is.
- *
- * Shows the value, not just the name, because the question this screen answers
- * is "who do I get reminded about, and when". A list of names makes the user
- * open each one to learn anything at all.
- *
- * @param person the person
- * @param errorMessage why their last change failed, if it did
- * @param onClick opens their full reminder settings
- */
-@Composable
-private fun PersonReminderSummary(
-    person: PerPersonReminderRow,
-    errorMessage: String?,
-    onClick: () -> Unit,
-) {
-    SaffronCardRow(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = person.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = PerPersonSummary.of(person),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = SaffronTokens.space2),
-            )
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = SaffronTokens.space4),
-                )
-            }
-        }
-    }
-}
-
-/**
  * What the list line under a person name says.
- *
- * Out of the composable so the wording can be tested, and so the "reminders
- * off" case is stated in one place rather than at each call site.
  */
 object PerPersonSummary {
-    /**
-     * @param person the person being summarised
-     */
     fun of(person: PerPersonReminderRow): String {
         if (!person.notificationsEnabled) return "No reminder"
         val time = person.reminderTime?.let(ReminderClock::format) ?: "your default time"
@@ -160,10 +162,6 @@ object PerPersonSummary {
 
 /**
  * The lead-time labels, including the "On the day" option the wizard omits.
- *
- * The wizard offers only advance reminders -- that step is about being reminded
- * *earlier* -- but a person can be set to the day itself, and hiding that value
- * here would make an existing setting look unselectable.
  */
 enum class LeadTimeChipLabel(
     val days: Int,
@@ -172,40 +170,21 @@ enum class LeadTimeChipLabel(
     ON_THE_DAY(days = 0, label = "On the day"),
     ONE_DAY(days = 1, label = "1 day"),
     THREE_DAYS(days = 3, label = "3 days"),
-    ONE_WEEK(days = 7, label = "1 week"),
+    ONE_WEEK(days = 7, label = "7 days"),
+    TWO_WEEKS(days = 14, label = "14 days"),
     ;
 
     companion object {
         val options: List<LeadTimeChipLabel> = entries.toList()
 
-        /**
-         * The label for a stored offset.
-         *
-         * @param days the stored advance offset
-         */
         fun forDays(days: Int): String = entries.firstOrNull { it.days == days }?.label ?: "$days days"
 
-        /**
-         * The option for a stored offset, or null when the offset is not one
-         * of the four.
-         *
-         * Null rather than a fallback: a birthday saved with an offset the
-         * chips do not offer should show nothing selected, which is true, and
-         * not silently pretend it is set to one of the visible values.
-         *
-         * @param days the stored advance offset
-         */
         fun optionForDays(days: Int): LeadTimeChipLabel? = entries.firstOrNull { it.days == days }
     }
 }
 
 /**
  * The times offered for a reminder.
- *
- * Four fixed choices rather than a time picker, matching the concept. A picker
- * is more precise and slower, and the useful cases are "early", "morning",
- * "midday" and "evening" -- each of which is a time somebody would otherwise
- * have to think up and key in.
  */
 enum class ReminderTimeChoice(
     val hour: Int,
@@ -221,9 +200,6 @@ enum class ReminderTimeChoice(
     companion object {
         val options: List<ReminderTimeChoice> = entries.toList()
 
-        /**
-         * @param time the stored time, or null when the app default applies
-         */
         fun of(time: java.time.LocalTime?): ReminderTimeChoice? =
             time?.let { t -> entries.firstOrNull { it.hour == t.hour && it.minute == t.minute } }
     }

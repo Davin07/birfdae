@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,7 +20,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.birthdayreminder.data.settings.SettingsRepository
 import com.birthdayreminder.ui.BirthdayApp
-import com.birthdayreminder.ui.theme.BirthdayReminderAppTheme
+import com.birthdayreminder.ui.theme.BdAccent
+import com.birthdayreminder.ui.theme.BdTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -27,9 +29,9 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    @Inject lateinit var settingsRepository: SettingsRepository
-
     @Inject lateinit var reminderRecorder: NotificationTapRecorder
+
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     /**
      * The person whose notification was tapped, or null.
@@ -44,21 +46,13 @@ class MainActivity : ComponentActivity() {
         // splash is already showing; this is the pre-12 fallback.
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        requestHighestRefreshRate()
         enableEdgeToEdge()
         consumeNotificationIntent(intent)
 
         setContent {
-            // Light only, deliberately.
-            //
-            // This followed the system setting until the dark palette was
-            // reviewed and rejected: saffron on near-black is not a pairing
-            // anyone had signed off on, and shipping a half-approved dark
-            // theme is worse than shipping none.
-            //
-            // The dark scheme and its 39 tokens are still in Color.kt and the
-            // dark card ramp still has its contrast tests. Re-enabling this is
-            // one line if dark ever comes back -- the work is not thrown away.
-            BirthdayReminderAppTheme(darkTheme = false) {
+            val accent by settingsRepository.accent.collectAsState(initial = BdAccent.Aqua)
+            BdTheme(accent = accent) {
                 RequestNotificationPermission()
 
                 BirthdayApp(
@@ -81,6 +75,38 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeNotificationIntent(intent)
+    }
+
+    /**
+     * Asks the window for the panel's fastest supported mode.
+     *
+     * Android otherwise leaves many 90/120/144 Hz phones on a 60 Hz mode for
+     * ordinary apps. Selecting the highest mode keeps Compose's frame clock on
+     * the panel's native cadence; a 60 Hz device simply keeps its only mode.
+     */
+    private fun requestHighestRefreshRate() {
+        val display =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+        val fastest =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                display?.supportedModes?.maxByOrNull { it.refreshRate }
+            } else {
+                null
+            }
+        window.attributes =
+            window.attributes.apply {
+                if (fastest != null) {
+                    preferredDisplayModeId = fastest.modeId
+                    preferredRefreshRate = fastest.refreshRate
+                } else {
+                    display?.let { preferredRefreshRate = it.refreshRate }
+                }
+            }
     }
 
     /**
@@ -146,7 +172,7 @@ private fun RequestNotificationPermission() {
 )
 @Composable
 fun birthdayAppPreview() {
-    BirthdayReminderAppTheme {
+    BdTheme {
         BirthdayApp()
     }
 }

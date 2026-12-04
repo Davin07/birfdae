@@ -240,3 +240,7 @@ QWEN.md
 *.notes
 output.json
 docs/Improvements.md
+# Design reference archive: approved frames, live prototypes and the decision
+# board. Kept in the repo tree for convenience, deliberately untracked so the
+# ~29 MB of PNGs never enter git history.
+/design-reference/

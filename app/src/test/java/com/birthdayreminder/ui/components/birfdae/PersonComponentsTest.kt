@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Tests for the pure helpers behind the Saffron component suite.
+ * Tests for the pure helpers behind the person row.
  *
  * These cover the two places where a quiet regression would be visible to
  * users but hard to spot in review: initials derivation, and the deterministic

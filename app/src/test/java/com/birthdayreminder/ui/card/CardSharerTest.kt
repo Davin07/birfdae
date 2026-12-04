@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class CardSharerTest {
-    private val ink = androidx.compose.ui.graphics.Color(0xFF1A1A17)
+    private val ink = androidx.compose.ui.graphics.Color(0xFFEAF2F3)
 
     /** A rendered message, as the picker would hand the renderer. */
     private fun message(text: String) =

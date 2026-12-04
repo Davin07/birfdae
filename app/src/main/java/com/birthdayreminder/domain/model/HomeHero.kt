@@ -13,23 +13,49 @@ import java.time.LocalDate
  * point of a streak is that someone else can rely on it.
  *
  * @property people the birthdays the hero is about, never empty
- * @property eyebrow the small label above the headline
+ * @property eyebrow the small caps label above the headline
  * @property headline the large line, naming the people
- * @property supportingLine the honest detail: ages, and a streak only when
- *   there is enough history to mean something
+ * @property subLine `turns 9 · Nephew`, or the shared-date variant
+ * @property supportingLine the honest streak or "on your list" detail, or
+ *   empty when there is no history to describe
  * @property primaryBirthdayId who the hero's action is for, which is the
- *   first of [people] and is also who tapping the row edits
- * @property isToday whether these birthdays are actually today, which decides
- *   between the "Today" and "Next up" framing
+ *   first of [people]
+ * @property isToday whether these birthdays are actually today
+ * @property occasion the next occurrence, countdown and lead time
  */
 data class HomeHero(
     val people: List<HeroPerson>,
     val eyebrow: String,
     val headline: String,
+    val subLine: String,
     val supportingLine: String,
     val primaryBirthdayId: Long,
     val isToday: Boolean,
+    val occasion: HeroOccasion,
 ) {
+    /** The numeral: the turning age today, otherwise the day count. */
+    val numeralValue: Int
+        get() = if (isToday) people.first().ageTurning else occasion.daysUntil
+
+    /** The unit under the numeral. */
+    val unitLabel: String
+        get() =
+            when {
+                isToday -> "today"
+                occasion.daysUntil == 1 -> "day"
+                else -> "days"
+            }
+
+    /** The secondary action's label. */
+    val remindLabel: String
+        get() =
+            when {
+                isToday -> "Send a wish"
+                occasion.advanceDays == 0 -> "Remind me on the day"
+                occasion.advanceDays == 1 -> "Remind me 1 day before"
+                else -> "Remind me ${occasion.advanceDays} days before"
+            }
+
     companion object {
         const val MAX_PEOPLE = 2
     }
@@ -41,11 +67,26 @@ data class HomeHero(
  * @property birthdayId the person
  * @property name their name
  * @property ageTurning the age they turn on this occurrence
+ * @property relationship their stored relationship, or null
  */
 data class HeroPerson(
     val birthdayId: Long,
     val name: String,
     val ageTurning: Int,
+    val relationship: String? = null,
+)
+
+/**
+ * The date facts the hero's countdown and reminder label need.
+ *
+ * @property nextOccurrence the date the hero is counting to
+ * @property daysUntil whole days until [nextOccurrence]
+ * @property advanceDays the primary person's lead time
+ */
+data class HeroOccasion(
+    val nextOccurrence: LocalDate,
+    val daysUntil: Int,
+    val advanceDays: Int,
 )
 
 /**
@@ -63,12 +104,14 @@ object HomeHeroCopy {
      * @param nextUp the soonest upcoming birthday when nothing is due today
      * @param streak the streak of the person the hero is about, or null when
      *   there is no history to describe
+     * @param occasion the date facts for the primary person
      * @param on the day being described
      */
     fun build(
         dueOn: List<HeroPerson>,
         nextUp: HeroPerson?,
         streak: ReminderStreak?,
+        occasion: HeroOccasion,
         on: LocalDate = LocalDate.now(),
     ): HomeHero? {
         val people =
@@ -81,61 +124,56 @@ object HomeHeroCopy {
 
         return HomeHero(
             people = people,
-            eyebrow = if (isToday) "Today" else "Coming up",
+            eyebrow =
+                when {
+                    isToday -> "TODAY"
+                    people.size == 2 -> "TWO BIRTHDAYS"
+                    else -> "NEXT BIRTHDAY"
+                },
             headline = headlineFor(people),
-            supportingLine = supportingLineFor(people, streak, isToday),
+            subLine = subLineFor(people),
+            supportingLine = supportingLineFor(streak, shared = people.size > 1),
             primaryBirthdayId = people.first().birthdayId,
             isToday = isToday,
+            occasion = occasion,
         )
     }
 
-    /**
-     * The large line, combining names when two birthdays land together.
-     *
-     * "Amma" alone when one person; "Amma & Appa" for two. The joining is the
-     * point -- the prototype's example was a shared date, and a hero that said
-     * only one name would hide the reason the date mattered.
-     */
-    private fun headlineFor(people: List<HeroPerson>): String =
-        when (people.size) {
-            1 -> people[0].name
-            2 -> "${people[0].name} & ${people[1].name}"
-            else -> people.take(HomeHero.MAX_PEOPLE).joinToString(" & ")
-        }
+    private fun headlineFor(people: List<HeroPerson>): String = people.joinToString(" & ") { it.name }
 
     /**
-     * The honest detail line.
-     *
-     * The streak appears only when [ReminderStreak.isMeaningful]. With one
-     * tracked year the sentence "you've remembered 1 of her last 1" is true and
-     * worthless, and it would dress up a fresh install as a track record -- so
-     * a short history falls back to when the person was added, which is a real
-     * fact about the relationship rather than a flattering one.
+     * `turns 9` or `turn 9 and 11`, with the relationship only when every
+     * person shares it.
+     */
+    private fun subLineFor(people: List<HeroPerson>): String {
+        val ages =
+            if (people.size == 1) {
+                "turns ${people[0].ageTurning}"
+            } else {
+                "turn ${people.map { it.ageTurning }.joinToString(" and ")}"
+            }
+        val relationships = people.mapNotNull { it.relationship?.takeIf(String::isNotBlank) }.toSet()
+        val relationship = relationships.singleOrNull().takeIf { relationships.size == 1 }
+        return if (relationship != null) "$ages · $relationship" else ages
+    }
+
+    /**
+     * The honest detail line. Empty when there is no history, so the caller
+     * can omit the row entirely.
      */
     private fun supportingLineFor(
-        people: List<HeroPerson>,
         streak: ReminderStreak?,
-        isToday: Boolean,
-    ): String {
-        val ages =
-            when (people.size) {
-                1 -> "turns ${people[0].ageTurning}"
-                else -> "turn ${people.map { it.ageTurning }.joinToString(" and ")}"
-            }
-        // No "Today turns 31" / "Coming up turns 66" lead here: the hero's
-        // eyebrow is the label for that, and the line repeated it verbatim
-        // directly underneath.
-        val detail =
+        shared: Boolean,
+    ): String =
+        if (shared) {
+            ""
+        } else {
             when {
-                streak != null && streak.isMeaningful ->
+                streak == null -> ""
+                streak.isMeaningful ->
                     "You've remembered ${streak.streakYears} of ${streak.name}'s " +
                         "last ${streak.trackedYears}."
-
-                streak != null -> "On your list since ${streak.firstTrackedYear}."
-
-                else -> ""
+                else -> "On your list since ${streak.addedYear}."
             }
-
-        return if (detail.isEmpty()) "$ages." else "$ages. $detail"
-    }
+        }
 }

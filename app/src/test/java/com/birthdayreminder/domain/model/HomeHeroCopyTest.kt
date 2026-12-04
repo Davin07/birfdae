@@ -6,21 +6,30 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /**
  * The hero is the one screen that makes a claim about the user's behaviour, so
  * these tests are mostly about what it must *not* say.
- *
- * A streak that reads "1 of 1" on a fresh install is true and worthless, and
- * dressing a new user up with a track record is the exact failure §6 of the
- * plan was written to prevent.
  */
 class HomeHeroCopyTest {
+    private val on = LocalDate.of(2026, 11, 9)
+
     private fun person(
         id: Long,
         name: String,
         age: Int,
-    ) = HeroPerson(birthdayId = id, name = name, ageTurning = age)
+        relationship: String? = null,
+    ) = HeroPerson(birthdayId = id, name = name, ageTurning = age, relationship = relationship)
+
+    private fun occasion(
+        days: Int = 5,
+        advance: Int = 1,
+    ) = HeroOccasion(
+        nextOccurrence = on.plusDays(days.toLong()),
+        daysUntil = days,
+        advanceDays = advance,
+    )
 
     private fun streak(
         name: String = "Amma",
@@ -39,65 +48,55 @@ class HomeHeroCopyTest {
 
     @Test
     fun `no birthdays means no hero, rather than an empty shell`() {
-        val hero = HomeHeroCopy.build(dueOn = emptyList(), nextUp = null, streak = null)
+        val hero =
+            HomeHeroCopy.build(
+                dueOn = emptyList(),
+                nextUp = null,
+                streak = null,
+                occasion = occasion(),
+                on = on,
+            )
 
         assertNull("A hero with nobody in it is worse than none", hero)
     }
 
     @Test
-    fun `a birthday today is the Today eyebrow`() {
-        val hero = HomeHeroCopy.build(dueOn = listOf(person(1, "Amma", 55)), nextUp = null, streak = null)
+    fun `a birthday today is the TODAY eyebrow and the age is the numeral`() {
+        val hero =
+            HomeHeroCopy.build(
+                dueOn = listOf(person(1, "Amma", 55)),
+                nextUp = null,
+                streak = null,
+                occasion = occasion(days = 0),
+                on = on,
+            )
 
-        assertEquals("Today", hero?.eyebrow)
+        assertEquals("TODAY", hero?.eyebrow)
         assertEquals("Amma", hero?.headline)
+        assertEquals(55, hero?.numeralValue)
+        assertEquals("today", hero?.unitLabel)
+        assertEquals("Send a wish", hero?.remindLabel)
         assertTrue(hero?.isToday == true)
     }
 
     @Test
-    fun `nothing today falls back to the Coming up eyebrow`() {
+    fun `nothing today is NEXT BIRTHDAY and the numeral is the day count`() {
         val hero =
             HomeHeroCopy.build(
                 dueOn = emptyList(),
-                nextUp = person(2, "Karthik", 33),
+                nextUp = person(2, "Karthik", 33, relationship = "Friend"),
                 streak = null,
+                occasion = occasion(days = 12),
+                on = on,
             )
 
-        // "Coming up" was a section heading that introduced nothing, and the
-        // hero's own eyebrow said "Next up" while the list heading below said
-        // it again. The heading is gone, so the eyebrow takes the freed word
-        // and no single word labels two different things on this screen.
-        assertEquals("Coming up", hero?.eyebrow)
+        assertEquals("NEXT BIRTHDAY", hero?.eyebrow)
         assertEquals("Karthik", hero?.headline)
+        assertEquals(12, hero?.numeralValue)
+        assertEquals("days", hero?.unitLabel)
+        assertEquals("Remind me 1 day before", hero?.remindLabel)
         assertFalse(hero!!.isToday)
-    }
-
-    @Test
-    fun `the supporting line does not repeat the eyebrow`() {
-        val withStreak =
-            HomeHeroCopy.build(
-                dueOn = listOf(person(1, "Amma", 55)),
-                nextUp = null,
-                streak = streak("Amma", 3, 4),
-            )
-        val withoutHistory =
-            HomeHeroCopy.build(
-                dueOn = listOf(person(1, "Amma", 55)),
-                nextUp = null,
-                streak = null,
-            )
-
-        // The line used to read "Today turns 55. You've remembered 3 of Amma's
-        // last 4." with "Today" in the eyebrow directly above it.
-        for (hero in listOfNotNull(withStreak, withoutHistory)) {
-            val eyebrowWord = hero.eyebrow.lowercase()
-            assertFalse(
-                "supporting line repeats the eyebrow: ${hero.supportingLine}",
-                hero.supportingLine.lowercase().startsWith(eyebrowWord),
-            )
-        }
-        // The age stays -- it is the fact the line exists to carry. What
-        // went is the "Today"/"Coming up" lead in front of it.
-        assertEquals("turns 55. You've remembered 3 of Amma's last 4.", withStreak?.supportingLine)
+        assertEquals("turns 33 · Friend", hero.subLine)
     }
 
     @Test
@@ -107,14 +106,36 @@ class HomeHeroCopyTest {
                 dueOn = listOf(person(1, "Amma", 55), person(2, "Appa", 57)),
                 nextUp = null,
                 streak = null,
+                occasion = occasion(days = 0),
+                on = on,
             )
 
-        assertEquals(
-            "The prototype led with \"Amma & Appa share a birthday\", and hiding the second name hides the point",
-            "Amma & Appa",
-            hero?.headline,
-        )
-        assertTrue(hero!!.supportingLine.contains("55 and 57"))
+        assertEquals("Amma & Appa", hero?.headline)
+        assertEquals("TODAY", hero?.eyebrow)
+        assertEquals("turn 55 and 57", hero?.subLine)
+    }
+
+    @Test
+    fun `a relationship is appended only when everyone shares it`() {
+        val shared =
+            HomeHeroCopy.build(
+                dueOn = listOf(person(1, "Amma", 55, "Family"), person(2, "Appa", 57, "Family")),
+                nextUp = null,
+                streak = null,
+                occasion = occasion(days = 0),
+                on = on,
+            )
+        assertEquals("turn 55 and 57 · Family", shared?.subLine)
+
+        val mixed =
+            HomeHeroCopy.build(
+                dueOn = listOf(person(1, "Amma", 55, "Family"), person(2, "Appa", 57, "Friend")),
+                nextUp = null,
+                streak = null,
+                occasion = occasion(days = 0),
+                on = on,
+            )
+        assertEquals("turn 55 and 57", mixed?.subLine)
     }
 
     @Test
@@ -124,12 +145,11 @@ class HomeHeroCopyTest {
                 dueOn = listOf(person(1, "Amma", 55)),
                 nextUp = null,
                 streak = streak(streakYears = 11, trackedYears = 11),
+                occasion = occasion(days = 0),
+                on = on,
             )
 
-        assertTrue(
-            "The streak is the emotional core and should appear: ${hero?.supportingLine}",
-            hero!!.supportingLine.contains("remembered 11 of Amma's last 11"),
-        )
+        assertTrue(hero!!.supportingLine.contains("remembered 11 of Amma's last 11"))
     }
 
     @Test
@@ -139,16 +159,12 @@ class HomeHeroCopyTest {
                 dueOn = listOf(person(1, "Amma", 55)),
                 nextUp = null,
                 streak = streak(streakYears = 1, trackedYears = 1, firstTrackedYear = 2026),
+                occasion = occasion(days = 0),
+                on = on,
             )
 
-        assertFalse(
-            "A fresh install must not be told it has a track record: ${hero?.supportingLine}",
-            hero!!.supportingLine.contains("remembered"),
-        )
-        assertTrue(
-            "It should fall back to a fact about the relationship instead",
-            hero.supportingLine.contains("On your list since 2026"),
-        )
+        assertFalse(hero!!.supportingLine.contains("remembered"))
+        assertTrue(hero.supportingLine.contains("On your list since 2026"))
     }
 
     @Test
@@ -158,12 +174,11 @@ class HomeHeroCopyTest {
                 dueOn = listOf(person(1, "Amma", 55)),
                 nextUp = null,
                 streak = streak(streakYears = 4, trackedYears = 11),
+                occasion = occasion(days = 0),
+                on = on,
             )
 
-        assertTrue(
-            "Understating would be its own lie: ${hero?.supportingLine}",
-            hero!!.supportingLine.contains("remembered 4 of Amma's last 11"),
-        )
+        assertTrue(hero!!.supportingLine.contains("remembered 4 of Amma's last 11"))
     }
 
     @Test
@@ -173,8 +188,24 @@ class HomeHeroCopyTest {
                 dueOn = listOf(person(7, "Amma", 55), person(8, "Appa", 57)),
                 nextUp = null,
                 streak = null,
+                occasion = occasion(days = 0),
+                on = on,
             )
 
         assertEquals(7L, hero?.primaryBirthdayId)
+    }
+
+    @Test
+    fun `lead time zero uses the on-the-day label`() {
+        val hero =
+            HomeHeroCopy.build(
+                dueOn = emptyList(),
+                nextUp = person(1, "Amma", 55),
+                streak = null,
+                occasion = occasion(days = 5, advance = 0),
+                on = on,
+            )
+
+        assertEquals("Remind me on the day", hero?.remindLabel)
     }
 }

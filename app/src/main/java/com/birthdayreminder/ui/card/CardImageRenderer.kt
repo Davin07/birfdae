@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.provider.MediaStore
@@ -13,50 +15,41 @@ import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import com.birthdayreminder.R
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
-import kotlin.math.roundToInt
 
 /**
- * Produces the PNG that actually gets sent to a recipient.
+ * Produces the PNG that is sent to a recipient.
  *
- * This is a hand-drawn [Canvas] renderer rather than a screenshot of the
- * on-screen composable, for three reasons:
- *
- * - the shared image is a fixed 1080x1350 regardless of the sender's device,
- *   so it looks identical everywhere;
- * - it never leaks navigation chrome, the bottom nav, or a snackbar;
- * - the text and colours are the same values the composable uses, via
- *   [CardGradient] and [CardCopy], so preview and share cannot drift apart.
+ * Native Canvas, not a screenshot: a fixed 1080 × 1350 image, no navigation
+ * chrome, and the same bundled families and layout order as the on-screen
+ * artifact.
  */
 object CardImageRenderer {
     private const val TAG = "CardImageRenderer"
 
-    /** Portrait 4:5, the shape that survives Instagram, WhatsApp and status. */
+    /** Portrait 4:5. */
     const val WIDTH_PX = 1080
     const val HEIGHT_PX = 1350
 
     private const val CORNER_RADIUS = 72f
     private const val MARGIN = 96f
-
     private const val SHARE_DIR = "shared_cards"
 
-    private val cardInk = 0xFF1A1A17.toInt()
+    private const val GROUND = 0xFF0E1216.toInt()
+    private const val CARD_INK = 0xFFEAF2F3.toInt()
+    private const val CARD_MUTED = 0xFF9FADB2.toInt()
+    private const val CHIP_INK = 0xFF1A1A17.toInt()
+    private var fontCache: Typeface? = null
+
+    /** The card's fixed ink, exposed for the contrast invariant test. */
+    fun cardInkColor(): Color = Color(0xFFEAF2F3)
 
     /**
      * Renders the card and writes it to the shared cache.
-     *
-     * @param context any context; used for cacheDir and the FileProvider
-     * @param name recipient's name
-     * @param ageTurning the age they are turning
-     * @param birthDate drives the gradient and the zodiac
-     * @param occasionDate the date printed on the card
-     * @param senderName attribution line
-     * @param message the message shown on the card, with the tone it came from
-     * @param createdAtYear the year the person was added, or null to omit
-     * @param fileName stable, filesystem-safe base name
-     * @return a content URI, or null if rendering or writing failed
      */
     fun renderAndWrite(
         context: Context,
@@ -71,7 +64,16 @@ object CardImageRenderer {
     ): Uri? {
         val bitmap =
             runCatching {
-                render(name, ageTurning, birthDate, occasionDate, senderName, message, createdAtYear)
+                render(
+                    context = context,
+                    name = name,
+                    ageTurning = ageTurning,
+                    birthDate = birthDate,
+                    occasionDate = occasionDate,
+                    senderName = senderName,
+                    message = message,
+                    createdAtYear = createdAtYear,
+                )
             }.getOrNull()
                 ?: return null
 
@@ -88,22 +90,7 @@ object CardImageRenderer {
     }
 
     /**
-     * Writes the card into the device's shared Pictures collection.
-     *
-     * Sharing writes to the cache, which is right for a temporary handoff but
-     * wrong for "Save image": the system is free to purge the cache, so a card
-     * the sender believes they have kept can vanish. MediaStore needs no
-     * storage permission from API 29 and produces a file the gallery shows.
-     *
-     * @param context used to reach MediaStore
-     * @param name recipient's name
-     * @param ageTurning the age they turn
-     * @param birthDate used for the gradient
-     * @param occasionDate the date printed on the card
-     * @param senderName the sender
-     * @param message the message shown on the card
-     * @param createdAtYear the year the person was added, or null to omit
-     * @return the content URI of the saved image, or null if it could not be written
+     * Writes the card into the device's Pictures collection.
      */
     fun saveToGallery(
         context: Context,
@@ -117,16 +104,21 @@ object CardImageRenderer {
     ): Uri? =
         runCatching {
             val bitmap =
-                render(name, ageTurning, birthDate, occasionDate, senderName, message, createdAtYear)
-                    ?: return null
+                render(
+                    context = context,
+                    name = name,
+                    ageTurning = ageTurning,
+                    birthDate = birthDate,
+                    occasionDate = occasionDate,
+                    senderName = senderName,
+                    message = message,
+                    createdAtYear = createdAtYear,
+                ) ?: return null
 
             val values =
                 ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, "birf-dae-$name.png")
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    // RELATIVE_PATH is what puts it in Pictures/ on API 29+.
-                    // IS_PENDING hides it from the gallery until the write lands,
-                    // so a half-written file never appears.
                     put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Birf Dae")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
@@ -148,17 +140,14 @@ object CardImageRenderer {
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-
             uri
         }.getOrNull()
 
     /**
      * Draws the card onto a fresh bitmap.
      *
-     * Renders natively rather than screenshotting, so the exported image has
-     * no navigation chrome and is deterministic for a given birthday.
-     *
-     * @return an opaque bitmap, or null if a gradient could not be built
+     * @param context used to load the bundled families; null falls back to the
+     *   platform sans, which keeps the bitmap renderer unit-testable
      */
     fun render(
         name: String,
@@ -168,116 +157,276 @@ object CardImageRenderer {
         senderName: String,
         message: CardMessage,
         createdAtYear: Int?,
+        context: Context? = null,
     ): Bitmap? {
         val stops = CardGradient.forBirthDate(birthDate)
         if (stops.isEmpty()) return null
+        val washA = stops.first().toArgb()
+        val washB = stops.last().toArgb()
+        val mute = CARD_MUTED
 
         val bitmap = Bitmap.createBitmap(WIDTH_PX, HEIGHT_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(android.graphics.Color.WHITE)
+        val card = roundedRectPath(WIDTH_PX, HEIGHT_PX, CORNER_RADIUS)
 
-        // Rounded card with the birth-data gradient.
-        val path = roundedRectPath(WIDTH_PX, HEIGHT_PX, CORNER_RADIUS)
-        val shader =
-            android.graphics.LinearGradient(
-                0f,
-                0f,
-                WIDTH_PX.toFloat(),
-                HEIGHT_PX.toFloat(),
-                stops.map { it.toArgb() }.toIntArray(),
-                null,
-                android.graphics.Shader.TileMode.CLAMP,
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GROUND }
+        canvas.drawPath(card, cardPaint)
+
+        // Two birth-date washes, clipped to the card.
+        canvas.save()
+        canvas.clipPath(card)
+        val washPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader =
+                    RadialGradient(
+                        WIDTH_PX * 0.10f,
+                        HEIGHT_PX * 0.04f,
+                        WIDTH_PX * 0.80f,
+                        blend(GROUND, washA, 0.40f),
+                        0x00000000,
+                        Shader.TileMode.CLAMP,
+                    )
+            }
+        canvas.drawRect(0f, 0f, WIDTH_PX.toFloat(), HEIGHT_PX.toFloat(), washPaint)
+        washPaint.shader =
+            RadialGradient(
+                WIDTH_PX * 0.94f,
+                HEIGHT_PX * 0.92f,
+                WIDTH_PX * 0.72f,
+                blend(GROUND, washB, 0.24f),
+                0x00000000,
+                Shader.TileMode.CLAMP,
             )
-        val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
-        canvas.drawPath(path, gradientPaint)
+        canvas.drawRect(0f, 0f, WIDTH_PX.toFloat(), HEIGHT_PX.toFloat(), washPaint)
+        canvas.drawColor(0x990E1216.toInt())
+        canvas.restore()
 
-        val ink = cardInk
-        // Blend toward the card's own lightest stop instead of scaling the
-        // packed ARGB int. Multiplying 0xFF1A1A17 by 0.72 also scales the alpha
-        // byte, which left the muted text semi-transparent and picking up a
-        // green cast from the pink underneath.
-        val muted = blend(ink, stops.first().toArgb(), 0.30f)
+        // Rim, lip.
+        val rim =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+                color = 0x13FFFFFF
+            }
+        canvas.drawPath(insetPath(card, 1f), rim)
+        val lip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+        canvas.save()
+        canvas.translate(0f, 4f)
+        canvas.drawPath(card, lip)
+        canvas.restore()
 
-        // The header sits on an explicit grid rather than by accumulating
-        // return values: at 132px a name's ascent is ~100px, so adding the
-        // previous line's height is what let it collide with the eyebrow.
-        drawCenteredText(
-            canvas = canvas,
-            text = "H A P P Y   B I R T H D A Y",
-            textSize = 34f,
-            y = MARGIN + 60f,
-            color = muted,
-            bold = true,
-            letterSpacing = 0.18f,
-        )
+        val spaceMedium = font(context, R.font.space_grotesk_500, Typeface.NORMAL)
+        val spaceBold = font(context, R.font.space_grotesk_600, Typeface.BOLD)
+        val interBold = font(context, R.font.inter_tight_700, Typeface.BOLD)
+        fontCache = spaceBold
 
-        var y =
-            drawWrappedCenteredText(
+        var y = MARGIN + 40f
+        drawCentered(canvas, "HAPPY BIRTHDAY", 34f, y, mute, interBold, 0.20f)
+
+        y += 64f
+        drawChip(canvas, birthDate, stops.first().toArgb(), y)
+        y += 250f
+
+        y =
+            drawWrappedCentered(
                 canvas = canvas,
                 text = name,
-                textSize = 132f,
-                maxLines = 2,
-                y = MARGIN + 250f,
-                color = ink,
-                bold = true,
+                paint = paint(132f, CARD_INK, spaceBold),
                 maxWidth = WIDTH_PX - MARGIN * 2,
+                maxLines = 2,
+                startY = y + 120f,
+                lineHeight = 148f,
             )
+        y += 8f
+        drawCentered(
+            canvas = canvas,
+            text = "turning $ageTurning",
+            size = 52f,
+            baseline = y + 44f,
+            color = mute,
+            typeface = spaceMedium,
+            letterSpacing = 0f,
+        )
+        y += 84f
+        drawCentered(
+            canvas = canvas,
+            text = occasionDate.format(CARD_DATE_FORMAT),
+            size = 40f,
+            baseline = y,
+            color = mute,
+            typeface = interBold,
+            letterSpacing = 0f,
+        )
+        y += 100f
+        drawPill(
+            canvas,
+            com.birthdayreminder.domain.util.ZodiacUtils.getZodiacSign(birthDate.month, birthDate.dayOfMonth),
+            44f,
+            y,
+            CARD_INK,
+        )
 
-        y += 20f
-        drawCenteredText(canvas, "turning $ageTurning", 52f, y, ink, bold = true)
-
-        y += 48f
-
-        // The date the card is celebrating, spelled out so a recipient in any
-        // locale cannot misread it.
-        drawCenteredText(canvas, occasionDate.format(CARD_DATE_FORMAT), 40f, y, muted)
-
-        y += 96f
-
-        // Zodiac, in a pill to match the on-screen card. Without it the export
-        // and the preview look like two different artefacts.
-        val sign = com.birthdayreminder.domain.util.ZodiacUtils.getZodiacSign(birthDate.month, birthDate.dayOfMonth)
-        drawCenteredPill(canvas, sign, 44f, y, ink, stops.first().toArgb())
-
-        // The sender's words are centred in the space between the header block
-        // and the footer, so the card never has a hole in the middle or a
-        // footer adrift at the bottom.
-        val footerTop = HEIGHT_PX - MARGIN - 250f
-        // The message is always present: the picker never returns a blank
-        // line and an empty personal note falls back to a tone, so this is
-        // unconditional rather than a guard.
-        val messageLines = 4
-        val messageHeight = messageLines * 48f * 1.3f
-        val centre = (y + footerTop) / 2f
-        drawWrappedCenteredText(
+        val footer = HEIGHT_PX - MARGIN - 80f
+        val messageTop = y + 100f
+        val messageLines = ((footer - messageTop) / 64f).toInt().coerceIn(1, 4)
+        drawWrappedCentered(
             canvas = canvas,
             text = "\u201C${message.text}\u201D",
-            textSize = 48f,
+            paint = paint(48f, CARD_INK, spaceMedium),
+            maxWidth = WIDTH_PX - MARGIN * 2 - 40f,
             maxLines = messageLines,
-            y = centre - messageHeight / 2f + 48f,
-            color = ink,
-            bold = false,
-            maxWidth = WIDTH_PX - MARGIN * 2 - 80f,
+            startY = messageTop,
+            lineHeight = 64f,
         )
 
-        // Truthful provenance: no streak exists in the schema, so report the
-        // year added rather than a number of times remembered.
         if (createdAtYear != null) {
-            drawCenteredText(canvas, "on your list since $createdAtYear", 36f, footerTop + 90f, muted)
+            drawCentered(canvas, "on your list since $createdAtYear", 36f, footer + 10f, mute, interBold, 0f)
         }
-
-        drawCenteredText(
-            canvas = canvas,
-            text = attributionLine(senderName),
-            textSize = 34f,
-            y = footerTop + 180f,
-            color = muted,
-        )
+        drawCentered(canvas, attributionLine(senderName), 34f, footer + 80f, mute, interBold, 0f)
 
         return bitmap
     }
 
-    /** Builds the rounded-rect outline the gradient is clipped to. */
+    private fun paint(
+        size: Float,
+        color: Int,
+        typeface: Typeface?,
+        letterSpacing: Float = 0f,
+    ): Paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size
+            this.color = color
+            this.typeface = typeface
+            this.letterSpacing = letterSpacing
+        }
+
+    private fun font(
+        context: Context?,
+        id: Int,
+        style: Int,
+    ): Typeface? =
+        context?.let { runCatching { ResourcesCompat.getFont(it, id) }.getOrNull() }
+            ?: Typeface.create(Typeface.SANS_SERIF, style)
+
+    private fun drawCentered(
+        canvas: Canvas,
+        text: String,
+        size: Float,
+        baseline: Float,
+        color: Int,
+        typeface: Typeface?,
+        letterSpacing: Float,
+    ) {
+        val paint = paint(size, color, typeface, letterSpacing)
+        val x = (WIDTH_PX - paint.measureText(text)) / 2f
+        canvas.drawText(text, x, baseline, paint)
+    }
+
+    private fun drawWrappedCentered(
+        canvas: Canvas,
+        text: String,
+        paint: Paint,
+        maxWidth: Float,
+        maxLines: Int,
+        startY: Float,
+        lineHeight: Float,
+    ): Float {
+        val words = text.split(' ')
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (word in words) {
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) <= maxWidth || current.isEmpty()) {
+                current = candidate
+            } else {
+                lines += current
+                current = word
+                if (lines.size == maxLines) break
+            }
+        }
+        if (lines.size < maxLines && current.isNotEmpty()) lines += current
+        var y = startY
+        lines.take(maxLines).forEachIndexed { index, line ->
+            val shown =
+                if (index == maxLines - 1 && paint.measureText(line) > maxWidth) {
+                    ellipsize(line, paint, maxWidth)
+                } else {
+                    line
+                }
+            val x = (WIDTH_PX - paint.measureText(shown)) / 2f
+            canvas.drawText(shown, x, y, paint)
+            y += lineHeight
+        }
+        return y
+    }
+
+    private fun ellipsize(
+        text: String,
+        paint: Paint,
+        maxWidth: Float,
+    ): String {
+        var value = text
+        while (value.isNotEmpty() && paint.measureText("$value…") > maxWidth) {
+            value = value.dropLast(1)
+        }
+        return "$value…"
+    }
+
+    private fun drawChip(
+        canvas: Canvas,
+        date: LocalDate,
+        washi: Int,
+        y: Float,
+    ) {
+        val size = 250f
+        val left = (WIDTH_PX - size) / 2f
+        val rect = RectF(left, y, left + size, y + size)
+        val fill =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader =
+                    android.graphics.LinearGradient(
+                        left,
+                        y,
+                        left,
+                        y + size,
+                        blend(washi, 0xFFFFFFFF.toInt(), 0.10f),
+                        washi,
+                        Shader.TileMode.CLAMP,
+                    )
+            }
+        canvas.drawRoundRect(rect, 56f, 56f, fill)
+        val month = date.month.name.take(3)
+        drawCentered(canvas, month, 34f, y + 94f, CHIP_INK, fontCache, 0.16f)
+        drawCentered(canvas, date.dayOfMonth.toString(), 100f, y + 194f, CHIP_INK, fontCache, 0f)
+    }
+
+    private fun drawPill(
+        canvas: Canvas,
+        text: String,
+        size: Float,
+        baseline: Float,
+        ink: Int,
+    ) {
+        val paint = paint(size, ink, fontCache, 0.02f)
+        val width = paint.measureText(text) + size * 2.2f
+        val height = size * 1.7f
+        val left = (WIDTH_PX - width) / 2f
+        val top = baseline - height * 0.72f
+        val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = blend(GROUND, 0xFFFFFFFF.toInt(), 0.10f) }
+        canvas.drawRoundRect(
+            RectF(left, top, left + width, top + height),
+            height / 2f,
+            height / 2f,
+            pill,
+        )
+        canvas.drawText(
+            text,
+            (WIDTH_PX - paint.measureText(text)) / 2f,
+            top + height * 0.68f,
+            paint,
+        )
+    }
+
     private fun roundedRectPath(
         width: Int,
         height: Int,
@@ -292,14 +441,22 @@ object CardImageRenderer {
             )
         }
 
-    /**
-     * Mixes two opaque ARGB colours.
-     *
-     * @param from the starting colour
-     * @param to the colour to move toward
-     * @param amount 0 returns [from], 1 returns [to]
-     * @return an opaque colour
-     */
+    private fun insetPath(
+        path: android.graphics.Path,
+        inset: Float,
+    ): android.graphics.Path {
+        val bounds = RectF()
+        path.computeBounds(bounds, true)
+        return android.graphics.Path().apply {
+            addRoundRect(
+                RectF(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset),
+                CORNER_RADIUS - inset,
+                CORNER_RADIUS - inset,
+                android.graphics.Path.Direction.CW,
+            )
+        }
+    }
+
     private fun blend(
         from: Int,
         to: Int,
@@ -314,159 +471,4 @@ object CardImageRenderer {
         }
         return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
-
-    private fun textPaint(
-        size: Float,
-        color: Int,
-        bold: Boolean,
-    ): Paint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size
-            this.color = color
-            typeface =
-                Typeface.create(
-                    Typeface.SERIF,
-                    if (bold) Typeface.BOLD else Typeface.NORMAL,
-                )
-        }
-
-    /**
-     * Draws text inside a rounded pill, centred on [y].
-     *
-     * Mirrors the zodiac chip on the Compose card so the exported PNG and the
-     * preview read as the same object.
-     */
-    private fun drawCenteredPill(
-        canvas: Canvas,
-        text: String,
-        textSize: Float,
-        y: Float,
-        ink: Int,
-        lightTint: Int,
-    ) {
-        val paint = textPaint(textSize, ink, bold = true)
-        val textWidth = paint.measureText(text)
-        val padH = textSize * 1.1f
-        val padV = textSize * 0.62f
-        val left = (WIDTH_PX - (textWidth + padH * 2)) / 2f
-        val top = y - textSize - padV
-        val rect = RectF(left, top, left + textWidth + padH * 2, y + padV)
-        val radius = rect.height() / 2f
-
-        canvas.drawRoundRect(
-            rect,
-            radius,
-            radius,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                // A light wash of the card's own tint, not a dark one. The
-                // Compose chip is 14% ink over a light background; blending
-                // towards the ink here produced a near-black pill and the sign
-                // became unreadable.
-                color = blend(lightTint, ink, 0.14f)
-            },
-        )
-        canvas.drawText(text, left + padH, y - padV * 0.35f, paint)
-    }
-
-    private fun drawCenteredText(
-        canvas: Canvas,
-        text: String,
-        textSize: Float,
-        y: Float,
-        color: Int,
-        bold: Boolean = false,
-        letterSpacing: Float = 0f,
-    ): Float {
-        val paint = textPaint(textSize, color, bold)
-        if (letterSpacing > 0f) paint.letterSpacing = letterSpacing
-        val x = (WIDTH_PX - paint.measureText(text)) / 2f
-        canvas.drawText(text, x, y, paint)
-        return y + textSize * 1.25f
-    }
-
-    /**
-     * Draws centred text, wrapping and shrinking until it fits.
-     *
-     * A long name must never overflow the card, so the size steps down rather
-     * than clipping.
-     *
-     * @return the y position below the drawn text
-     */
-    private fun drawWrappedCenteredText(
-        canvas: Canvas,
-        text: String,
-        textSize: Float,
-        maxLines: Int,
-        y: Float,
-        color: Int,
-        bold: Boolean,
-        maxWidth: Float,
-    ): Float {
-        var size = textSize
-        var lines = listOf(text)
-        var paint = textPaint(size, color, bold)
-
-        // Shrink until it fits in maxLines, or stop at a legible floor.
-        while (size > 44f) {
-            lines = wrap(text, paint, maxWidth)
-            if (lines.size <= maxLines && lines.all { paint.measureText(it) <= maxWidth }) break
-            size -= 6f
-            paint = textPaint(size, color, bold)
-        }
-
-        var cursor = y
-        for (line in lines.take(maxLines)) {
-            val x = (WIDTH_PX - paint.measureText(line)) / 2f
-            canvas.drawText(line, x, cursor, paint)
-            cursor += size * 1.16f
-        }
-        return cursor
-    }
-
-    private fun wrap(
-        text: String,
-        paint: Paint,
-        maxWidth: Float,
-    ): List<String> {
-        val words = text.trim().split(Regex("\\s+"))
-        if (words.isEmpty()) return listOf("")
-
-        val lines = mutableListOf<String>()
-        var current = StringBuilder()
-        for (word in words) {
-            val candidate = if (current.isEmpty()) word else "$current $word"
-            if (paint.measureText(candidate) <= maxWidth) {
-                current = StringBuilder(candidate)
-            } else {
-                if (current.isNotEmpty()) lines.add(current.toString())
-                current = StringBuilder(word)
-            }
-        }
-        if (current.isNotEmpty()) lines.add(current.toString())
-
-        // A single unbreakable word longer than the line: hard-split it.
-        return lines.flatMap { line ->
-            if (paint.measureText(line) <= maxWidth) {
-                listOf(line)
-            } else {
-                val out = mutableListOf<String>()
-                var chunk = StringBuilder()
-                for (ch in line) {
-                    if (paint.measureText(chunk.toString() + ch) > maxWidth) {
-                        out.add(chunk.toString())
-                        chunk = StringBuilder()
-                    }
-                    chunk.append(ch)
-                }
-                if (chunk.isNotEmpty()) out.add(chunk.toString())
-                out
-            }
-        }
-    }
-
-    /** Convenience: the card's ink as a Compose colour, for the composable. */
-    fun cardInkColor(): Color = Color(cardInk)
-
-    /** Rounds a float to an int, for callers laying out the exported size. */
-    fun px(value: Float): Int = value.roundToInt()
 }

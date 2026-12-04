@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -85,7 +89,20 @@ class SearchViewModel
                             .map { calculateCountdownUseCase.calculateCountdown(it) }
                             .sortedBy { it.daysUntilNext }
 
-                    _uiState.value = _uiState.value.copy(results = results)
+                    val monthCounts = birthdays.groupingBy { it.birthDate.month }.eachCount()
+                    val recentNames =
+                        birthdays
+                            .filter { it.createdAt.isAfter(LocalDateTime.now().minusDays(30)) }
+                            .sortedByDescending { it.createdAt }
+                            .take(3)
+                            .map { it.name }
+
+                    _uiState.value =
+                        _uiState.value.copy(
+                            results = results,
+                            monthCounts = monthCounts,
+                            recentNames = recentNames,
+                        )
                 }
             }
         }
@@ -127,11 +144,15 @@ private fun Birthday.matchesFilter(filter: SearchFilter): Boolean =
 private fun Birthday.matchesQuery(query: String): Boolean {
     if (query.isEmpty()) return true
     return name.contains(query, ignoreCase = true) ||
-        relationship?.contains(query, ignoreCase = true) == true
+        relationship?.contains(query, ignoreCase = true) == true ||
+        birthDate.month.getDisplayName(TextStyle.FULL, Locale.US).contains(query, ignoreCase = true) ||
+        birthDate.month.getDisplayName(TextStyle.SHORT, Locale.US).contains(query, ignoreCase = true)
 }
 
 data class SearchUiState(
     val query: String = "",
     val filter: SearchFilter = SearchFilter.ALL,
     val results: List<BirthdayWithCountdown> = emptyList(),
+    val monthCounts: Map<Month, Int> = emptyMap(),
+    val recentNames: List<String> = emptyList(),
 )
