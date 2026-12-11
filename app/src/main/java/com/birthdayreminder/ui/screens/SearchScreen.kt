@@ -36,6 +36,7 @@ import com.birthdayreminder.ui.components.birfdae.BdScreen
 import com.birthdayreminder.ui.components.birfdae.BdSearchField
 import com.birthdayreminder.ui.components.birfdae.ChipScale
 import com.birthdayreminder.ui.components.birfdae.RowDensity
+import com.birthdayreminder.ui.components.birfdae.bdNavBarClearance
 import com.birthdayreminder.ui.components.birfdae.chipMonthLabel
 import com.birthdayreminder.ui.theme.BdType
 import com.birthdayreminder.ui.theme.LocalBdColors
@@ -72,7 +73,7 @@ fun SearchScreen(
     BdScreen(aurora = BdAurora.Search) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 102.dp),
+            contentPadding = PaddingValues(bottom = bdNavBarClearance()),
         ) {
             item {
                 Row(

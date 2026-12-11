@@ -210,6 +210,7 @@ fun BdTextField(
                     modifier =
                         Modifier
                             .align(Alignment.CenterEnd)
+                            .minimumInteractiveComponentSize()
                             .size(20.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.10f))
@@ -322,6 +323,7 @@ fun BdSearchField(
                 Box(
                     modifier =
                         Modifier
+                            .minimumInteractiveComponentSize()
                             .size(20.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.10f))
