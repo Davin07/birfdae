@@ -180,9 +180,9 @@ fun BdNavBar(
                 val tabWidth = barWidth / tabs.size
                 val tabWidthPx = with(density) { tabWidth.toPx() }
                 val barWidthPx = with(density) { barWidth.toPx() }
-                // Wider than tall, and wider than one tab, as measured from the
-                // reference's travelling lens.
-                val lensWidth = tabWidth * 1.35f
+                // Just over one cell at rest; the extra width belongs to the
+                // drag stretch, as in the reference.
+                val lensWidth = tabWidth * 1.08f
                 val lensWidthPx = with(density) { lensWidth.toPx() }
                 val lensEndpointInsetPx = with(density) { 5.dp.toPx() }
 
@@ -421,13 +421,10 @@ fun BdNavBar(
                             .clip(RoundedCornerShape(percent = 50))
                             .drawWithCache {
                                 val radius = size.height / 2f
-                                val fill =
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.Black.copy(alpha = 0.78f),
-                                            Color.Black.copy(alpha = 0.90f),
-                                        ),
-                                    )
+                                // Near-uniform and opaque enough that no tab copy
+                                // reads through the interior; the specular and the
+                                // rim carry the glass read.
+                                val fill = Color.Black.copy(alpha = 0.93f)
                                 val specular =
                                     Brush.verticalGradient(
                                         0f to Color.White.copy(alpha = 0.16f),
@@ -463,7 +460,7 @@ fun BdNavBar(
                                         size = size,
                                         cornerRadius = corner,
                                     )
-                                    drawRoundRect(brush = fill, size = size, cornerRadius = corner)
+                                    drawRoundRect(color = fill, size = size, cornerRadius = corner)
                                     drawRoundRect(brush = specular, size = size, cornerRadius = corner)
                                     drawRoundRect(
                                         brush = rim,
