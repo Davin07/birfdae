@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -158,7 +159,11 @@ fun BdSectionLabel(
                 text = actionLabel.uppercase(Locale.US),
                 style = BdType.linkLabel,
                 color = colors.accent,
-                modifier = Modifier.clickable(onClick = onActionClick).padding(4.dp),
+                modifier =
+                    Modifier
+                        .minimumInteractiveComponentSize()
+                        .clickable(onClick = onActionClick)
+                        .padding(4.dp),
             )
         }
     }

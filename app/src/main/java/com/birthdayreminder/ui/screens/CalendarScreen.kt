@@ -49,6 +49,7 @@ import com.birthdayreminder.ui.components.birfdae.BdScreen
 import com.birthdayreminder.ui.components.birfdae.ChipScale
 import com.birthdayreminder.ui.components.birfdae.IconButtonScale
 import com.birthdayreminder.ui.components.birfdae.RowDensity
+import com.birthdayreminder.ui.components.birfdae.bdNavBarClearance
 import com.birthdayreminder.ui.components.birfdae.chipDayLabel
 import com.birthdayreminder.ui.components.birfdae.chipMonthLabel
 import com.birthdayreminder.ui.theme.BdType
@@ -116,7 +117,7 @@ fun CalendarScreen(
     BdScreen(aurora = BdAurora.Calendar) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 102.dp),
+            contentPadding = PaddingValues(bottom = bdNavBarClearance()),
         ) {
             item {
                 Row(

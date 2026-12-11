@@ -33,11 +33,17 @@ object BdSpacing {
     /** Between stacked blocks inside a screen. */
     val blockGap = 14.dp
 
-    val rowPaddingPanel = 15.dp
-    val rowPaddingList = 12.dp
+    val rowPaddingPanel = 16.dp
+    val rowPaddingList = 14.dp
     val statusBar = 44.dp
     val safeBottom = 24.dp
     val navMargin = 16.dp
+
+    /** Air above the glass bar. */
+    val navTop = 20.dp
+
+    /** Air below the glass bar, above the system navigation inset. */
+    val navBottom = 24.dp
 }
 
 /** Every corner radius in the design system. */
@@ -83,8 +89,15 @@ object BdSizes {
     val button = 48.dp
     val iconButton = 48.dp
     val iconButtonSmall = 40.dp
-    val nav = 62.dp
+    val nav = 66.dp
     val navWidth = 304.dp
+
+    /** The bar spans this share of the screen, capped for wide tablets. */
+    val navWidthFraction = 0.62f
+    val navMaxWidth = 320.dp
+
+    /** How far the active lens rises above and falls below the bar. */
+    val navLensOverhang = 4.dp
     val field = 54.dp
     val search = 46.dp
     val noteFieldMin = 108.dp

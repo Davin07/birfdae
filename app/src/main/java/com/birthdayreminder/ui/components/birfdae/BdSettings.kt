@@ -42,7 +42,7 @@ fun BdSettingsGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
-        BdCapsLabel(title, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+        BdCapsLabel(title, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
         Spacer(Modifier.height(4.dp))
         Column(content = content)
     }

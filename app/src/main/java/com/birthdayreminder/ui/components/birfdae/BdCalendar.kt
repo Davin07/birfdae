@@ -317,7 +317,7 @@ fun BdCalendarCard(
     onJumpToMonth: (() -> Unit)? = null,
 ) {
     BdGlassCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             if (showHeader) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -43,6 +43,7 @@ import com.birthdayreminder.ui.components.birfdae.BdSettingsGroup
 import com.birthdayreminder.ui.components.birfdae.BdSettingsRow
 import com.birthdayreminder.ui.components.birfdae.BdSettingsToggleRow
 import com.birthdayreminder.ui.components.birfdae.GroupDivider
+import com.birthdayreminder.ui.components.birfdae.bdNavBarClearance
 import com.birthdayreminder.ui.theme.BdAccent
 import com.birthdayreminder.ui.theme.BdType
 import com.birthdayreminder.ui.theme.LocalBdColors
@@ -74,6 +75,7 @@ fun NotificationSettingsScreen(
     val context = LocalContext.current
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
     val time = LocalTime.of(uiState.defaultHour, uiState.defaultMinute)
+    val navClearance = bdNavBarClearance()
 
     BdScreen(aurora = BdAurora.Settings) {
         Column(
@@ -81,7 +83,7 @@ fun NotificationSettingsScreen(
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = 102.dp),
+                    .padding(bottom = navClearance),
         ) {
             Text(
                 text = "Settings",

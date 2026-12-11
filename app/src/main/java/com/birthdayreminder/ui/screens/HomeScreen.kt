@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +46,7 @@ import com.birthdayreminder.ui.components.birfdae.HomeHeroSection
 import com.birthdayreminder.ui.components.birfdae.HomeTopBar
 import com.birthdayreminder.ui.components.birfdae.IconButtonScale
 import com.birthdayreminder.ui.components.birfdae.RowDivider
+import com.birthdayreminder.ui.components.birfdae.bdNavBarClearance
 import com.birthdayreminder.ui.theme.BdType
 import com.birthdayreminder.ui.theme.LocalBdColors
 import com.birthdayreminder.ui.viewmodel.BirthdayListUiState
@@ -105,10 +107,11 @@ fun HomeContent(
     onSkip: (Long) -> Unit = {},
     onClearError: () -> Unit = {},
     today: LocalDate = LocalDate.now(),
-    bottomPadding: androidx.compose.ui.unit.Dp = 102.dp,
+    bottomPadding: Dp? = null,
 ) {
     val colors = LocalBdColors.current
     val empty = uiState.showEmptyState
+    val navClearance = bottomPadding ?: bdNavBarClearance()
     BdScreen(aurora = if (empty) BdAurora.Empty else BdAurora.Home) {
         Column(Modifier.fillMaxSize()) {
             HomeTopBar(
@@ -153,7 +156,7 @@ fun HomeContent(
 
                 empty -> {
                     Box(
-                        Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomPadding),
+                        Modifier.weight(1f).fillMaxWidth().padding(bottom = navClearance),
                         contentAlignment = Alignment.Center,
                     ) {
                         BdEmptyState(
@@ -183,7 +186,7 @@ fun HomeContent(
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 102.dp),
+                        contentPadding = PaddingValues(bottom = navClearance),
                     ) {
                         if (uiState.errorResult != null) {
                             item(key = "error") {

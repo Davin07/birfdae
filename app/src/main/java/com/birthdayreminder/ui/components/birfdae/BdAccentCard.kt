@@ -196,7 +196,7 @@ fun BdAccentCard(
                 modifier =
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 9.dp, end = 9.dp)
+                        .padding(top = 16.dp, end = 16.dp)
                         .size(17.dp)
                         .drawBehind {
                             drawCircle(

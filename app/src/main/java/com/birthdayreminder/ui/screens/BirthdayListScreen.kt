@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -40,6 +41,7 @@ import com.birthdayreminder.ui.components.birfdae.BirthdayFormat
 import com.birthdayreminder.ui.components.birfdae.ChipScale
 import com.birthdayreminder.ui.components.birfdae.RowDensity
 import com.birthdayreminder.ui.components.birfdae.RowDivider
+import com.birthdayreminder.ui.components.birfdae.bdNavBarClearance
 import com.birthdayreminder.ui.theme.BdType
 import com.birthdayreminder.ui.theme.LocalBdColors
 import com.birthdayreminder.ui.viewmodel.BirthdayListUiState
@@ -96,10 +98,11 @@ fun BirthdayListContent(
     onRefresh: () -> Unit = {},
     onClearError: () -> Unit = {},
     modifier: Modifier = Modifier,
-    bottomPadding: androidx.compose.ui.unit.Dp = 102.dp,
+    bottomPadding: Dp? = null,
 ) {
     val colors = LocalBdColors.current
     val pullRefreshState = rememberPullToRefreshState()
+    val navClearance = bottomPadding ?: bdNavBarClearance()
 
     LaunchedEffect(uiState.isRefreshing) {
         if (uiState.isRefreshing) {
@@ -166,7 +169,7 @@ fun BirthdayListContent(
 
                     uiState.showEmptyState -> {
                         Box(
-                            Modifier.weight(1f).fillMaxWidth().padding(bottom = bottomPadding),
+                            Modifier.weight(1f).fillMaxWidth().padding(bottom = navClearance),
                             contentAlignment = Alignment.Center,
                         ) {
                             BdEmptyState(
@@ -219,7 +222,13 @@ private fun MonthList(
     val groups = birthdays.groupBy { it.nextOccurrence.month }
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 102.dp),
+        contentPadding =
+            PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 12.dp,
+                bottom = bdNavBarClearance(),
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         groups.entries.forEachIndexed { index, (month, people) ->

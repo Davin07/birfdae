@@ -518,7 +518,7 @@ private fun ReminderCard(
     val daysUntil = person.daysUntilNext.coerceAtLeast(1)
     val timelineLead = lead.coerceIn(0, daysUntil)
     BdGlassCard(Modifier.padding(horizontal = 18.dp)) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("REMINDER", style = BdType.capsLabel, color = colors.muted)
                 Spacer(Modifier.weight(1f))
@@ -551,7 +551,7 @@ private fun ReminderCard(
                     onClick = if (notificationsEnabled && !saving) onLeadClick else null,
                 )
                 if (showLead && notificationsEnabled) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(8.dp))
                     BdChipRow(
                         chips = LEAD_CHOICES,
                         selected = lead,
@@ -566,7 +566,7 @@ private fun ReminderCard(
                     onClick = if (notificationsEnabled && !saving) onTimeClick else null,
                 )
                 if (showTime && notificationsEnabled) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(8.dp))
                     BdChipRow(
                         chips = TIME_CHOICES,
                         selected = time,
