@@ -90,7 +90,6 @@ object BdSizes {
     val iconButton = 48.dp
     val iconButtonSmall = 40.dp
     val nav = 66.dp
-    val navWidth = 304.dp
 
     /** The bar spans this share of the screen, capped for wide tablets. */
     val navWidthFraction = 0.62f

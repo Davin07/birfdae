@@ -301,9 +301,19 @@ object BdType {
         Base.copy(
             fontFamily = InterTight,
             fontSize = 11.sp,
-            fontWeight = FontWeight(800),
-            letterSpacing = 0.10.em,
+            fontWeight = FontWeight(500),
+            letterSpacing = 0.01.em,
             lineHeight = 13.20.sp,
+        )
+
+    /** The active tab inside the lens: [navLabel] at the measured magnification. */
+    val navLabelActive =
+        Base.copy(
+            fontFamily = InterTight,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight(700),
+            letterSpacing = 0.01.em,
+            lineHeight = 15.sp,
         )
 
     // --- Settings, fields and errors ----------------------------------------
